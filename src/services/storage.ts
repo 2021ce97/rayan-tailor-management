@@ -1,3 +1,4 @@
+import { demoActive, garments, fields } from './demo';
 import {
   Customer,
   Order,
@@ -42,14 +43,23 @@ const state = {
     productLowStockThreshold: 3,
   } as UiPreferences,
 };
+if (demoActive) {
+  state.garmentTypes = garments;
+  state.measurementFields = fields;
+  state.designCategories = garments.flatMap(garment => ['Collar', 'Pocket'].map(title => ({
+    id: garment.key + title, key: garment.key + title, garmentCategory: garment.key,
+    titleEn: title, titleFa: title === 'Collar' ? 'یخن' : 'جیب', titlePs: title === 'Collar' ? 'غاړه' : 'جیب',
+    options: ['Classic', 'Rounded'].map(name => ({ id: name, nameEn: name, nameFa: name, namePs: name })),
+  })));
+}
 const BRAND_SETTINGS: Pick<ShopSettings, "shopNameEn" | "shopNameFa" | "shopNamePs" | "phone1" | "phone2" | "whatsapp" | "logoUrl"> = {
-  shopNameEn: "ROYAL_KAWSAR_BRAND_FASHION",
-  shopNameFa: "رایل کوثر برانډ فیشن",
-  shopNamePs: "رایل کوثر برانډ فیشن",
+  shopNameEn: "Rayan Tailor Management",
+  shopNameFa: "Rayan Tailor Management",
+  shopNamePs: "Rayan Tailor Management",
   phone1: "0771221559",
   phone2: "",
   whatsapp: "0771221559",
-  logoUrl: "/royal-kawsar-logo.png",
+  logoUrl: "/rayan-logo.jpg",
 };
 const EMPTY_SETTINGS: ShopSettings = {
   ...BRAND_SETTINGS,
@@ -81,6 +91,7 @@ function requireSupabase() {
     );
 }
 async function upsert(table: string, value: any) {
+  if (demoActive) return;
   requireSupabase();
   const payload =
     table === "shop_settings"
@@ -94,6 +105,7 @@ async function upsert(table: string, value: any) {
   }
 }
 async function remove(table: string, id: string) {
+  if (demoActive) return;
   requireSupabase();
   const { data, error } = await supabase.from(table).delete().eq("id", id).select("id");
   if (error) throw error;
@@ -102,6 +114,7 @@ async function remove(table: string, id: string) {
   }
 }
 async function replaceCollection(table: string, values: Array<{ id: string }>) {
+  if (demoActive) return;
   requireSupabase();
   if (values.length) await upsert(table, values);
   let query = supabase.from(table).delete();
@@ -113,8 +126,10 @@ async function replaceCollection(table: string, values: Array<{ id: string }>) {
 }
 function replace<T extends { id: string }>(items: T[], item: T) {
   const index = items.findIndex((row) => row.id === item.id);
-  if (index >= 0) items[index] = item;
-  else items.unshift(item);
+  if (index < 0) return [item, ...items];
+  const next = items.slice();
+  next[index] = item;
+  return next;
 }
 
 const normalizePhone = (value: unknown) => String(value || "").replace(/\D/g, "");
@@ -153,7 +168,7 @@ export const storageService = {
       updatedAt: new Date().toISOString(),
     };
     await upsert("fabrics", saved);
-    replace(state.fabrics, saved);
+    state.fabrics = replace(state.fabrics, saved);
     return saved;
   },
   async deleteFabric(id: string) {
@@ -186,7 +201,7 @@ export const storageService = {
       updatedAt: now,
     } as Product;
     await upsert("products", saved);
-    replace(state.products, saved);
+    state.products = replace(state.products, saved);
     return saved;
   },
   async saveProductAsync(
@@ -211,7 +226,7 @@ export const storageService = {
       sortOrder: state.productCategories.length + 1,
     } as ProductCategory;
     await upsert("product_categories", saved);
-    state.productCategories.push(saved);
+    state.productCategories = [...state.productCategories,saved];
     return saved;
   },
   async deleteProductCategory(id: string) {
@@ -226,11 +241,12 @@ export const storageService = {
   },
   getProductVendors: () => state.productVendors,
   async saveProductVendor(name: string) {
-    if (!state.productVendors.includes(name)) state.productVendors.push(name);
+    if (!state.productVendors.includes(name)) state.productVendors = [...state.productVendors,name];
     await upsert("product_vendors", state.productVendors.map((value, sort_order) => ({ name: value, sort_order })));
     return state.productVendors;
   },
   async deleteProductVendor(name: string) {
+    if (demoActive) return state.productVendors = state.productVendors.filter(row => row !== name);
     const { data, error } = await supabase.from("product_vendors").delete().eq("name", name).select("name");
     if (error) throw error;
     if (!data?.length) throw new Error("The product vendor was not deleted.");
@@ -239,11 +255,12 @@ export const storageService = {
   },
   getProductBrands: () => state.productBrands,
   async saveProductBrand(name: string) {
-    if (!state.productBrands.includes(name)) state.productBrands.push(name);
+    if (!state.productBrands.includes(name)) state.productBrands = [...state.productBrands,name];
     await upsert("product_brands", state.productBrands.map((value, sort_order) => ({ name: value, sort_order })));
     return state.productBrands;
   },
   async deleteProductBrand(name: string) {
+    if (demoActive) return state.productBrands = state.productBrands.filter(row => row !== name);
     const { data, error } = await supabase.from("product_brands").delete().eq("name", name).select("name");
     if (error) throw error;
     if (!data?.length) throw new Error("The product brand was not deleted.");
@@ -281,7 +298,7 @@ export const storageService = {
         ...product,
         stockQuantity: Math.max(0, product.stockQuantity - quantity),
       });
-    state.productSales.unshift(saved);
+    state.productSales = [saved,...state.productSales];
     return saved;
   },
   async saveProductSale(value: any) {
@@ -305,7 +322,7 @@ export const storageService = {
       updatedAt: now,
     };
     await upsert("expenses", saved);
-    replace(state.expenses, saved);
+    state.expenses = replace(state.expenses, saved);
     return saved;
   },
   async saveExpenseAsync(value: Expense) {
@@ -335,16 +352,40 @@ export const storageService = {
       saved = { ...saved, customerId: customer.id };
       await upsert("orders", saved);
     }
-    replace(state.orders, saved);
+    state.orders = replace(state.orders, saved);
     return saved;
   },
   async saveOrderAsync(value: Order) {
     return this.saveOrder(value, true);
   },
+  async deliverOrder(order: Order, payment: number) {
+    const current = state.orders.find(row => row.id === order.id);
+    if (!current || current.status !== order.status || current.paidAmount !== order.paidAmount || current.totalAmount !== order.totalAmount)
+      throw new Error("Order changed. Review the current balance.");
+    const remaining = Math.round((order.totalAmount - order.paidAmount) * 100);
+    const cents = Math.round(payment * 100);
+    if (!Number.isFinite(payment) || payment < 0 || Math.abs(cents - payment * 100) > 0.000001 || cents > remaining || (order.status === 'delivered' && cents === 0))
+      throw new Error("Invalid payment amount.");
+    const paidAmount = (Math.round(order.paidAmount * 100) + cents) / 100;
+    const balanceAmount = (remaining - cents) / 100;
+    const deliveredDate = order.deliveredDate || new Date().toISOString();
+    const paymentStatus = balanceAmount === 0 ? 'paid' : paidAmount > 0 ? 'partial' : 'unpaid';
+    if (!demoActive) {
+      const { data, error } = await supabase.from('orders').update({
+        status: 'delivered', delivered_date: deliveredDate, paid_amount: paidAmount,
+        balance_amount: balanceAmount, payment_status: paymentStatus, updated_at: new Date().toISOString(),
+      }).eq('id', order.id).eq('paid_amount', order.paidAmount).eq('total_amount', order.totalAmount)
+        .eq('status', order.status).select('id');
+      if (error) throw error;
+      if (data?.length !== 1) throw new Error("Order changed. Refresh and review the balance.");
+    }
+    state.orders = replace(state.orders, { ...order, status: 'delivered', deliveredDate, paidAmount, balanceAmount, paymentStatus });
+    if (order.customerId) await this.recalculateCustomerStats(order.customerId);
+  },
   async saveOrderPaymentsAsync(values: Order[]) {
     if (!values.length) return [];
     await upsert("orders", values);
-    values.forEach((value) => replace(state.orders, value));
+    values.forEach((value) => state.orders = replace(state.orders, value));
     return values;
   },
   async deleteOrder(id: string) {
@@ -373,7 +414,7 @@ export const storageService = {
       totalBalance: existing?.totalBalance || 0,
     } as Customer;
     await upsert("customers", saved);
-    replace(state.customers, saved);
+    state.customers = replace(state.customers, saved);
     return saved;
   },
   async recalculateCustomerStats(id: string) {
@@ -383,18 +424,20 @@ export const storageService = {
       ...state.orders.filter((row) => row.customerId === id),
       ...state.productSales.filter((row) => row.customerId === id),
     ];
-    customer.totalOrdersCount = state.orders.filter(
+    const updated = { ...customer };
+    updated.totalOrdersCount = state.orders.filter(
       (row) => row.customerId === id,
     ).length;
-    customer.totalSpent = records.reduce(
+    updated.totalSpent = records.reduce(
       (sum, row) => sum + Number(row.totalAmount || 0),
       0,
     );
-    customer.totalBalance = records.reduce(
+    updated.totalBalance = records.reduce(
       (sum, row) => sum + Number(row.balanceAmount || 0),
       0,
     );
-    await upsert("customers", customer);
+    await upsert("customers", updated);
+    state.customers = replace(state.customers,updated);
   },
   getCustomers: () => state.customers,
   getCustomerById: (id: string) => state.customers.find((row) => row.id === id),
@@ -411,7 +454,7 @@ export const storageService = {
     };
     assertUniqueCustomerPhone(saved);
     await upsert("customers", saved);
-    replace(state.customers, saved);
+    state.customers = replace(state.customers, saved);
     return saved;
   },
   async saveCustomerAsync(value: Customer) {
@@ -422,7 +465,7 @@ export const storageService = {
     };
     assertUniqueCustomerPhone(saved);
     await upsert("customers", saved);
-    replace(state.customers, saved);
+    state.customers = replace(state.customers, saved);
     return saved;
   },
   async deleteCustomer(id: string) {
@@ -436,7 +479,7 @@ export const storageService = {
   },
   async saveGarmentType(value: GarmentTypeConfig) {
     await upsert("garment_types", value);
-    replace(state.garmentTypes, value);
+    state.garmentTypes = replace(state.garmentTypes, value);
     return value;
   },
   async deleteGarmentType(id: string) {
@@ -460,7 +503,7 @@ export const storageService = {
   },
   async saveDesignCategory(value: DesignCategory) {
     await upsert("design_categories", value);
-    replace(state.designCategories, value);
+    state.designCategories = replace(state.designCategories, value);
     return value;
   },
   async deleteDesignCategory(id: string) {
@@ -483,7 +526,7 @@ export const storageService = {
   },
   async saveMeasurementField(value: MeasurementField) {
     await upsert("measurement_fields", value);
-    replace(state.measurementFields, value);
+    state.measurementFields = replace(state.measurementFields, value);
     return value;
   },
   async deleteMeasurementField(id: string) {
@@ -532,7 +575,9 @@ export const storageService = {
     return `MA-${String((numbers.length ? Math.max(...numbers) : 0) + 1).padStart(4, "0")}`;
   },
   async syncFromDatabase() {
-    requireSupabase();
+    if (demoActive) return;
+  requireSupabase();
+    const snapshot = {...state};
     const tables = [
       "fabrics",
       "orders",
@@ -551,11 +596,18 @@ export const storageService = {
     ];
     const results = await Promise.all(
       tables.map(async (table) => {
-        const result = await supabase.from(table).select("*");
-        if (result.error) throw new Error(`${table}: ${result.error.message}`);
-        return result.data || [];
+        const rows: any[] = [];
+        const key = table === 'product_vendors' || table === 'product_brands' ? 'name' : 'id';
+        for (;;) {
+          const result = await supabase.from(table).select('*').order(key).range(rows.length, rows.length + 499);
+          if (result.error) throw new Error(table + ': ' + result.error.message);
+          const page = result.data || [];
+          rows.push(...page);
+          if (!page.length || page.length < 500) return rows;
+        }
       }),
     );
+    if ((Object.keys(snapshot) as (keyof typeof state)[]).some(key=>snapshot[key] !== state[key])) return false;
     const [
       fabrics,
       orders,

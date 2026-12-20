@@ -1,3 +1,4 @@
+import { shopFinances } from '../lib/finance';
 import React, { useMemo, useState, useRef } from 'react';
 import { 
   BarChart3, 
@@ -38,7 +39,7 @@ type Period = 'daily' | 'weekly' | 'monthly' | 'all';
 type StreamTab = 'overview' | 'tailor' | 'retail' | 'collections';
 
 const dateKey = (value?: string) => (value || '').slice(0, 10);
-const formatNumber = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+const formatNumber = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 2 });
 const csvCell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
 
 export const ReportsView: React.FC<ReportsViewProps> = ({
@@ -102,36 +103,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     const periodOrders = orders.filter(order => inRange(order.orderDate || order.createdAt));
     const periodSales = productSales.filter(sale => inRange(sale.saleDate || sale.createdAt));
 
-    // 1. Tailoring Stream Figures
-    const tailorBilled = periodOrders.reduce((sum, order) => sum + (Number(order.totalAmount) || 0), 0);
-    const tailorCollected = periodOrders.reduce((sum, order) => sum + (Number(order.paidAmount) || 0), 0);
-    const tailorBalance = periodOrders.reduce((sum, order) => sum + (Number(order.balanceAmount) || 0), 0);
-    const tailorGarmentsCount = periodOrders.reduce((sum, order) => sum + (Number(order.quantity) || 1), 0);
-    // Tailoring estimated materials & labor cost ~30% for net estimation
-    const tailorEstimatedCost = Math.round(tailorBilled * 0.3);
-    const tailorProfit = tailorBilled - tailorEstimatedCost;
-
-    // 2. Retail Stream Figures
-    const retailRevenue = periodSales.reduce((sum, sale) => sum + (Number(sale.totalAmount) || 0), 0);
-    const retailCollected = retailRevenue; // Retail sales are collected immediately upon checkout
-    const retailCost = periodSales.reduce((sum, sale) => sum + (Number(sale.purchasePrice) || 0) * (Number(sale.quantity) || 0), 0);
-    const retailProfit = periodSales.reduce((sum, sale) => sum + (Number(sale.profit) || 0), 0);
-    const retailUnitsSold = periodSales.reduce((sum, sale) => sum + (Number(sale.quantity) || 0), 0);
-
-    // 3. Combined Business Totals
-    const totalShopBilled = tailorBilled + retailRevenue;
-    const totalShopCollected = tailorCollected + retailCollected;
-    const totalShopCost = tailorEstimatedCost + retailCost;
-    const totalShopProfit = tailorProfit + retailProfit;
-    const totalShopBalance = tailorBalance; // Outstanding is only from tailoring orders
-    const collectionEfficiency = totalShopBilled > 0 ? Math.round((totalShopCollected / totalShopBilled) * 100) : 100;
-
-    // 4. Shop Operating Expenses & Net Adjustment
     const periodExpenses = (expenses || []).filter(exp => inRange(exp.date || exp.createdAt));
-    const totalShopExpenses = periodExpenses.reduce((sum, exp) => sum + (Number(exp.amount) || 0), 0);
-    const totalShopNetProfit = totalShopProfit - totalShopExpenses;
-    const totalShopNetCash = totalShopCollected - totalShopExpenses;
-
+    const {tailorBilled,tailorCollected,tailorBalance,estimatedOrders,tailoringCost,tailorProfit,
+      retailRevenue,retailCollected,retailCost,retailProfit,totalShopBilled,totalShopCollected,totalShopBalance,
+      totalShopCost,totalShopProfit,totalShopExpenses,totalShopNetProfit,totalShopNetCash} = shopFinances(periodOrders,periodSales,periodExpenses);
+    const tailorGarmentsCount = periodOrders.reduce((sum,o)=>sum+(Number(o.quantity)||1),0);
+    const retailUnitsSold = periodSales.reduce((sum,s)=>sum+(Number(s.quantity)||0),0);
+    const collectionEfficiency = totalShopBilled ? Math.round(totalShopCollected / totalShopBilled * 100) : 100;
     // Payment method breakdown for retail
     const retailByPayment: Record<string, { count: number; total: number }> = {};
     for (const s of periodSales) {
@@ -164,7 +142,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       tailorCollected,
       tailorBalance,
       tailorGarmentsCount,
-      tailorEstimatedCost,
+      estimatedOrders,tailoringCost,
       tailorProfit,
       retailRevenue,
       retailCollected,
@@ -219,10 +197,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       return;
     }
     const shopTitle = language === 'fa' 
-      ? (shopSettings?.shopNameFa || 'رایل کوثر برانډ فیشن')
+      ? (shopSettings?.shopNameFa || 'Rayan Tailor Management')
       : language === 'ps' 
-      ? (shopSettings?.shopNamePs || 'رایل کوثر برانډ فیشن')
-      : (shopSettings?.shopNameEn || 'ROYAL_KAWSAR_BRAND_FASHION');
+      ? (shopSettings?.shopNamePs || 'Rayan Tailor Management')
+      : (shopSettings?.shopNameEn || 'Rayan Tailor Management');
 
     await printReceiptElement(reportContainerRef.current, {
       title: `${shopTitle} - Financial Report (${period})`,
@@ -243,13 +221,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       ['Report Period', periodLabel],
       ['From', dateKey(range.start.toISOString())],
       ['To', dateKey(range.end.toISOString())],
-      ['Generated On', new Date().toLocaleString()],
+      ['Generated On', new Date().toLocaleString('en-US')],
       [],
       ['=== COMBINED SUMMARY ==='],
       ['Metric', 'Amount / Value'],
       ['Total Shop Revenue Billed', report.totalShopBilled],
       ['Total Money Collected (Cash In Hand)', report.totalShopCollected],
-      ['Total Estimated Cost of Goods & Materials', report.totalShopCost],
+      ['Total direct costs (actual or estimated)', report.totalShopCost],
       ['Total Combined Net Profit', report.totalShopProfit],
       ['Total Tailoring Outstanding Due', report.totalShopBalance],
       [],
@@ -258,7 +236,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       ['Tailoring Total Billed', report.tailorBilled],
       ['Tailoring Money Collected (Cash)', report.tailorCollected],
       ['Tailoring Outstanding Balance', report.tailorBalance],
-      ['Tailoring Estimated Profit', report.tailorProfit],
+      [report.estimatedOrders ? 'Tailoring profit (includes estimated costs)' : 'Tailoring profit', report.tailorProfit],
       [],
       ['=== RETAIL PRODUCTS STREAM ==='],
       ['Retail Transactions Count', report.periodSales.length],
@@ -318,13 +296,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <h1 className="text-xl font-black text-ink tracking-tight">
               {t.reportsNav}
             </h1>
-            <p className="text-xs text-stone-500 mt-0.5">
-              {language === 'fa' 
-                ? 'تفکیک عواید، پول نقد دریافت شده و مفاد برای هر بخش (خیاطی و فروشات پرچون)' 
-                : language === 'ps' 
-                ? 'د هرې برخې (خیاطي او پرچون پلور) لپاره د عوایدو، راټولو شویو پیسو او ګټې تفکیک' 
-                : 'Detailed financial split of revenue, collected money, and profit for Tailoring & Retail'}
-            </p>
+
           </div>
         </div>
 
@@ -434,7 +406,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
 
         <div className="text-[11px] whitespace-nowrap font-mono font-bold text-stone-600 bg-surface px-3 py-1.5 rounded-xl border border-stone-200">
-          📅 {periodLabel}: {range.start.toLocaleDateString(language === 'en' ? 'en-CA' : 'fa-AF')} ➔ {range.end.toLocaleDateString(language === 'en' ? 'en-CA' : 'fa-AF')}
+          📅 {periodLabel}: {range.start.toLocaleDateString(language === 'en' ? 'en-CA' : 'fa-AF-u-nu-latn')} ➔ {range.end.toLocaleDateString(language === 'en' ? 'en-CA' : 'fa-AF-u-nu-latn')}
         </div>
       </div>
 

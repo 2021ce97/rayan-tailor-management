@@ -1,3 +1,4 @@
+import { normalizeDigits } from '../lib/search';
 import React, { useMemo, useRef, useState } from 'react';
 import { CreditCard, Printer, Search, X } from 'lucide-react';
 import { Language, Order, ShopSettings } from '../types';
@@ -125,7 +126,7 @@ export const GroupPaymentModal: React.FC<GroupPaymentModalProps> = ({
                 <div className="border-b-2 border-stone-900 pb-3 text-center">
                   <h1 className="text-lg font-black">{shopName}</h1>
                   <p className="mt-1 font-bold">{language === 'fa' ? 'رسید پرداخت چند فرمایش' : 'Combined Order Payment Receipt'}</p>
-                  <p className="mt-1 text-[11px]">{new Date().toLocaleString()}</p>
+                  <p className="mt-1 text-[11px]">{new Date().toLocaleString('en-US')}</p>
                 </div>
                 <div className="grid grid-cols-2 gap-3 border-b border-stone-400 py-3">
                   <div><span className="text-stone-500">{language === 'fa' ? 'پرداخت کننده:' : 'Paid by:'}</span> <strong>{payerName || '-'}</strong></div>
@@ -133,7 +134,7 @@ export const GroupPaymentModal: React.FC<GroupPaymentModalProps> = ({
                 </div>
                 <table className="my-3 w-full border-collapse text-[11px]">
                   <thead><tr className="border-y border-stone-900 bg-stone-100"><th className="p-2 text-start">#</th><th className="p-2 text-start">{language === 'fa' ? 'مشتری' : 'Customer'}</th><th className="p-2 text-end">{language === 'fa' ? 'این پرداخت' : 'This payment'}</th><th className="p-2 text-end">{language === 'fa' ? 'باقی' : 'Balance'}</th></tr></thead>
-                  <tbody>{receiptRows.map(row => <tr key={row.order.id} className="border-b border-stone-300"><td className="p-2 font-mono font-bold">{row.order.orderNumber}</td><td className="p-2">{row.order.customerName}</td><td className="p-2 text-end font-mono font-bold">{row.amount} {currency}</td><td className="p-2 text-end font-mono">{row.updated.balanceAmount} {currency}</td></tr>)}</tbody>
+                  <tbody>{receiptRows.map(row => <tr key={row.order.id} className="border-b border-stone-300"><td className="p-2 font-mono font-bold">{normalizeDigits(row.order.orderNumber)}</td><td className="p-2">{row.order.customerName}</td><td className="p-2 text-end font-mono font-bold">{row.amount} {currency}</td><td className="p-2 text-end font-mono">{row.updated.balanceAmount} {currency}</td></tr>)}</tbody>
                 </table>
                 <div className="ms-auto w-full max-w-xs space-y-1.5 border-t-2 border-stone-900 pt-3">
                   <div className="flex justify-between"><span>{language === 'fa' ? 'مجموع بل‌ها' : 'Combined total'}</span><strong>{receiptTotal} {currency}</strong></div>
@@ -161,7 +162,7 @@ export const GroupPaymentModal: React.FC<GroupPaymentModalProps> = ({
                   const isSelected = !!selected[order.id];
                   return <div key={order.id} className={`grid items-center gap-3 rounded-xl border p-3 sm:grid-cols-[auto_1fr_150px] ${isSelected ? 'border-teal-400 bg-teal-50' : 'border-stone-200'}`}>
                     <input type="checkbox" checked={isSelected} onChange={event => setSelected(current => ({ ...current, [order.id]: event.target.checked }))} className="h-4 w-4 accent-teal-600" />
-                    <div><div className="font-bold text-stone-900">{order.customerName} <span className="font-mono text-stone-500">#{order.orderNumber}</span></div><div className="mt-0.5 text-[11px] text-stone-500">{order.customerPhone} · {language === 'fa' ? 'باقی' : 'Balance'}: <strong className="text-rose-600">{order.balanceAmount} {currency}</strong></div></div>
+                    <div><div className="font-bold text-stone-900">{order.customerName} <span className="font-mono text-stone-500">#{order.orderNumber}</span></div><div className="mt-0.5 text-[11px] text-stone-500">{normalizeDigits(order.customerPhone)} · {language === 'fa' ? 'باقی' : 'Balance'}: <strong className="text-rose-600">{order.balanceAmount} {currency}</strong></div></div>
                     <input type="number" min="0" max={order.balanceAmount} disabled={!isSelected} value={amounts[order.id] || ''} onChange={event => setAmounts(current => ({ ...current, [order.id]: Number(event.target.value) }))} placeholder={language === 'fa' ? 'مبلغ پرداخت' : 'Payment amount'} className="rounded-lg border border-stone-300 bg-surface px-3 py-2 text-end font-mono text-xs font-bold disabled:bg-stone-100" />
                   </div>;
                 })}

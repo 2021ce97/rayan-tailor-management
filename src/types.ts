@@ -141,6 +141,8 @@ export interface OrderItem {
 }
 
 export interface Order {
+  materialCost?: number | null;
+  laborCost?: number | null;
   id: string;
   orderNumber: string; // Legacy MA-0001 format or a user-entered digits-only number such as 001.
   customerId: string;

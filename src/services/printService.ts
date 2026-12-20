@@ -89,7 +89,7 @@ export async function printReceiptElement(
             padding: 0 !important;
             background: #ffffff !important;
             color: #000000 !important;
-            font-family: 'Plus Jakarta Sans', 'Vazirmatn', system-ui, -apple-system, sans-serif !important;
+            font-family: 'Vazirmatn', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
             font-size: 11px !important;
             line-height: 1.35 !important;
             display: flex !important;

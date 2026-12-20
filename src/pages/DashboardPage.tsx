@@ -279,58 +279,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
     };
   }, [orders, productSales]);
 
-  // Daily & Monthly Summary
-  const summary = useMemo(() => {
-    const today = new Date();
-    const todayDateKey = today.toISOString().slice(0, 10);
-    const monthKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
-
-    // 1. Today's Tailoring Orders
-    const todayOrders = orders.filter(order => {
-      const dStr = order.orderDate || order.createdAt || '';
-      return dStr.startsWith(todayDateKey);
-    });
-    const todayOrdersCount = todayOrders.length;
-    const todayOrdersTotalAmount = todayOrders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
-
-    // 2. Today's Retail Sales
-    const todaySales = (productSales || []).filter(sale => {
-      const sStr = sale.saleDate || sale.createdAt || '';
-      return sStr.startsWith(todayDateKey);
-    });
-    const todaySalesCount = todaySales.length;
-    const todaySalesRevenue = todaySales.reduce((sum, s) => sum + (Number(s.totalAmount) || 0), 0);
-    const todaySalesProfit = todaySales.reduce((sum, s) => sum + (Number(s.profit) || 0), 0);
-
-    // 3. Pending Deliveries
-    const pendingDeliveriesCount = orders.filter(order => order.status !== 'delivered').length;
-    const readyForPickupCount = orders.filter(order => order.status === 'ready').length;
-    const inTailoringCount = orders.filter(order => order.status === 'in_progress' || order.status === 'pending').length;
-
-    // 4. Monthly Revenues
-    const orderMonthlyRevenue = orders
-      .filter(order => (order.orderDate || order.createdAt || '').startsWith(monthKey))
-      .reduce((total, order) => total + (Number(order.paidAmount) || 0), 0);
-    const productMonthlyRevenue = (productSales || [])
-      .filter(sale => (sale.saleDate || sale.createdAt || '').startsWith(monthKey))
-      .reduce((total, sale) => total + (Number(sale.totalAmount) || 0), 0);
-    const totalMonthlyRevenue = orderMonthlyRevenue + productMonthlyRevenue;
-
-    return {
-      todayOrdersCount,
-      todayOrdersTotalAmount,
-      todaySalesCount,
-      todaySalesRevenue,
-      todaySalesProfit,
-      pendingDeliveriesCount,
-      readyForPickupCount,
-      inTailoringCount,
-      totalMonthlyRevenue,
-      orderMonthlyRevenue,
-      productMonthlyRevenue,
-    };
-  }, [orders, productSales]);
-
   // 7-Day Revenue Visualization Data
   const last7DaysRevenueData = useMemo(() => {
     const days: Array<{
@@ -347,7 +295,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       d.setDate(d.getDate() - i);
       const dateKey = d.toISOString().split('T')[0];
 
-      const dayName = d.toLocaleDateString(language === 'fa' || language === 'ps' ? 'fa-AF' : 'en-US', { weekday: 'short' });
+      const dayName = d.toLocaleDateString(language === 'fa' || language === 'ps' ? 'fa-AF-u-nu-latn' : 'en-US', { weekday: 'short' });
       const monthDay = `${d.getMonth() + 1}/${d.getDate()}`;
       const displayLabel = `${dayName} ${monthDay}`;
 
@@ -441,10 +389,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const handlePrintRetailReceipt = async () => {
     if (!retailReceiptPrintRef.current || !activeRetailReceipt) return;
     const shopName = language === 'fa' 
-      ? (shopSettings?.shopNameFa || 'رایل کوثر برانډ فیشن')
+      ? (shopSettings?.shopNameFa || 'Rayan Tailor Management')
       : language === 'ps' 
-      ? (shopSettings?.shopNamePs || 'رایل کوثر برانډ فیشن')
-      : (shopSettings?.shopNameEn || 'ROYAL_KAWSAR_BRAND_FASHION');
+      ? (shopSettings?.shopNamePs || 'Rayan Tailor Management')
+      : (shopSettings?.shopNameEn || 'Rayan Tailor Management');
     
     await printReceiptElement(retailReceiptPrintRef.current, {
       title: `${shopName} - SL-${activeRetailReceipt.id.slice(-6).toUpperCase()}`,
@@ -517,18 +465,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-6 pb-16 animate-in fade-in duration-200 min-w-0">
+    <div className="flex flex-col gap-2.5 sm:gap-3 pb-16 animate-in fade-in duration-200 min-w-0">
       {/* Top Banner / Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 bg-surface p-4 sm:p-5 rounded-2xl border border-line shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-2.5 bg-surface p-4 sm:p-5 rounded-2xl border border-line shadow-xs">
         <div className="flex items-center gap-3">
           <span className="w-1.5 h-7 bg-accent rounded-full inline-block shrink-0" />
           <div>
             <h1 className="text-xl font-black text-ink tracking-tight">
               {t.dashboard}
             </h1>
-            <p className="text-xs text-stone-500 mt-0.5">
-              {orders.length} {t.totalOrders} • {(productSales || []).length} {t.totalRetailSales} • {language === 'fa' ? 'مدیریت و تفکیک سفارشات خیاطی و فروشات پرچون' : language === 'ps' ? 'د خیاطۍ او پرچون پلور مدیریت' : 'Orders & Retail records management'}
-            </p>
+
           </div>
         </div>
 
@@ -544,125 +490,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </div>
 
-      {/* 4 KPI Summary Cards: Tailor + Retail Revenue & Records */}
-      <div className="grid grid-cols-1 min-[430px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" id="dashboard-summary-cards">
-        {/* Card 1: Today's Total Activity (Orders + Retail) */}
-        <div className="dashboard-metric dashboard-metric--activity p-4.5 rounded-2xl border shadow-xs transition-all duration-200 flex flex-col justify-between relative overflow-hidden group">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <span className="metric-label text-[11px] uppercase tracking-wider font-bold block">
-                {t.todaysOrders} & {language === 'fa' ? 'پرچون' : 'Retail'}
-              </span>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-3xl font-black metric-value font-mono">
-                  {summary.todayOrdersCount + summary.todaySalesCount}
-                </span>
-                <span className="text-xs text-stone-500 font-bold">
-                  {summary.todayOrdersCount} ✂️ + {summary.todaySalesCount} 🛍️
-                </span>
-              </div>
-            </div>
-            <div className="metric-icon w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border group-hover:scale-105 transition">
-              <ShoppingBag className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-3 pt-2.5 metric-divider border-t flex items-center justify-between text-xs text-stone-600">
-            <span className="text-[11px] font-medium text-stone-500">
-              {language === 'fa' ? 'عواید امروز:' : "Today's Total:"}
-            </span>
-            <span className="font-mono font-bold text-ink">
-              {(summary.todayOrdersTotalAmount + summary.todaySalesRevenue).toLocaleString()} {currencySymbol}
-            </span>
-          </div>
-        </div>
-
-        {/* Card 2: Pending Deliveries */}
-        <div className="dashboard-metric dashboard-metric--pending p-4.5 rounded-2xl border shadow-xs transition-all duration-200 flex flex-col justify-between relative overflow-hidden group">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <span className="metric-label text-[11px] uppercase tracking-wider font-bold block">
-                {t.pendingDeliveries}
-              </span>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-3xl font-black metric-value font-mono">
-                  {summary.pendingDeliveriesCount}
-                </span>
-                <span className="text-xs text-stone-500 font-bold">
-                  {language === 'fa' ? 'در نوبت تحویل' : 'awaiting delivery'}
-                </span>
-              </div>
-            </div>
-            <div className="metric-icon w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border group-hover:scale-105 transition">
-              <PackageCheck className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-3 pt-2.5 metric-divider border-t flex items-center justify-between text-[11px]">
-            <span className="text-emerald-700 font-bold flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              {summary.readyForPickupCount} {t.statusReady}
-            </span>
-            <span className="text-blue-700 font-bold flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-              {summary.inTailoringCount} {t.statusInProgress}
-            </span>
-          </div>
-        </div>
-
-        {/* Card 3: Total Monthly Revenue */}
-        <div className="dashboard-metric dashboard-metric--revenue p-4.5 rounded-2xl border shadow-xs transition-all duration-200 flex flex-col justify-between relative overflow-hidden group">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <span className="metric-label text-[11px] uppercase tracking-wider font-bold block">
-                {t.totalMonthlyRevenue}
-              </span>
-              <div className="flex items-baseline gap-1 mt-1">
-                <span className="text-2xl sm:text-3xl font-black metric-value font-mono">
-                  {summary.totalMonthlyRevenue.toLocaleString()}
-                </span>
-                <span className="text-xs font-bold text-emerald-800 font-sans">{currencySymbol}</span>
-              </div>
-            </div>
-            <div className="metric-icon w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border group-hover:scale-105 transition">
-              <TrendingUp className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-3 pt-2.5 metric-divider border-t flex items-center justify-between text-xs text-stone-500">
-            <span className="text-[11px]">
-              ✂️ {summary.orderMonthlyRevenue.toLocaleString()}
-            </span>
-            <span className="text-[11px] font-bold text-emerald-800">
-              🛍️ +{summary.productMonthlyRevenue.toLocaleString()}
-            </span>
-          </div>
-        </div>
-
-        {/* Card 4: Retail Boutique Sales & Profit */}
-        <div className="dashboard-metric dashboard-metric--retail p-4.5 rounded-2xl border shadow-xs transition-all duration-200 flex flex-col justify-between relative overflow-hidden group">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <span className="metric-label text-[11px] uppercase tracking-wider font-bold block">
-                {t.retailRevenue} ({t.profit})
-              </span>
-              <div className="flex items-baseline gap-1 mt-1">
-                <span className="text-2xl sm:text-3xl font-black metric-value font-mono">
-                  {metrics.retailRevenue.toLocaleString()}
-                </span>
-                <span className="text-xs font-bold text-teal-900 font-sans">{currencySymbol}</span>
-              </div>
-            </div>
-            <div className="metric-icon w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border group-hover:scale-105 transition">
-              <Tag className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-3 pt-2.5 metric-divider border-t flex items-center justify-between text-xs text-emerald-800 font-bold">
-            <span>{metrics.totalSales} {language === 'fa' ? 'معامله پرچون' : 'retail sales'}</span>
-            <span className="font-mono font-black">+{metrics.retailProfit.toLocaleString()} {currencySymbol} {t.profit}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* 7-Day Daily Revenue Visualization */}
-      <div className="order-last min-w-0 bg-surface p-3 sm:p-5 rounded-2xl border border-line shadow-xs space-y-4 overflow-hidden">
+      <details className="order-last compact-chart"><summary>{language === 'en' ? '7-day revenue' : language === 'fa' ? 'عواید هفت روز' : 'د اوو ورځو عواید'}</summary>{/* 7-Day Daily Revenue Visualization */}
+      <div className="order-last min-w-0 bg-surface p-3 sm:p-5 rounded-2xl border border-line shadow-xs space-y-2.5 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-teal-50 text-accent-hover flex items-center justify-center">
@@ -670,7 +499,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
             <div>
               <h2 className="text-sm font-black text-ink">
-                {language === 'fa' ? 'نمودار عواید ۷ روز گذشته' : language === 'ps' ? 'د تېرو ۷ ورځو عواید ګراف' : 'Last 7 Days Daily Revenue'}
+                {language === 'fa' ? 'نمودار عواید 7 روز گذشته' : language === 'ps' ? 'د تېرو 7 ورځو عواید ګراف' : 'Last 7 Days Daily Revenue'}
               </h2>
               <p className="text-[11px] text-stone-500">
                 {language === 'fa' 
@@ -680,24 +509,24 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 text-xs">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
             <div className="bg-stone-50 px-3 py-1.5 rounded-xl border border-stone-200 flex items-center gap-2 font-mono">
               <span className="text-stone-500 font-sans text-[11px] font-bold">
-                {language === 'fa' ? 'مجموع ۷ روز:' : '7-Day Total:'}
+                {language === 'fa' ? 'مجموع 7 روز:' : '7-Day Total:'}
               </span>
               <span className="font-black text-ink">
-                {last7DaysRevenueData.total7DayRevenue.toLocaleString()} {currencySymbol}
+                {last7DaysRevenueData.total7DayRevenue.toLocaleString('en-US')} {currencySymbol}
               </span>
             </div>
 
             <div className="flex items-center gap-3 text-[11px] font-bold">
               <span className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-xs bg-accent" />
-                <span className="text-stone-700">{t.tailoringStream} ({last7DaysRevenueData.total7DayOrdersRevenue.toLocaleString()})</span>
+                <span className="text-stone-700">{t.tailoringStream} ({last7DaysRevenueData.total7DayOrdersRevenue.toLocaleString('en-US')})</span>
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-xs bg-chart-retail" />
-                <span className="text-stone-700">{t.retailStream} ({last7DaysRevenueData.total7DayProductsRevenue.toLocaleString()})</span>
+                <span className="text-stone-700">{t.retailStream} ({last7DaysRevenueData.total7DayProductsRevenue.toLocaleString('en-US')})</span>
               </span>
             </div>
           </div>
@@ -721,7 +550,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 tick={{ fontSize: 11, fill: 'var(--color-muted)', fontFamily: 'monospace' }}
                 axisLine={{ stroke: 'var(--color-line)' }}
                 tickLine={false}
-                tickFormatter={(val) => Number(val).toLocaleString()}
+                tickFormatter={(val) => Number(val).toLocaleString('en-US')}
               />
               <Tooltip
                 content={({ active, payload, label }) => {
@@ -734,23 +563,23 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         <div className="font-bold text-stone-300 border-b border-stone-800 pb-1">
                           {label}
                         </div>
-                        <div className="flex items-center justify-between gap-4">
+                        <div className="flex items-center justify-between gap-2.5">
                           <span className="text-accent-soft flex items-center gap-1">
                             <span className="w-2 h-2 rounded-xs bg-accent" />
                             {t.tailorRevenue}:
                           </span>
-                          <span className="font-mono font-bold">{ordRev.toLocaleString()} {currencySymbol}</span>
+                          <span className="font-mono font-bold">{ordRev.toLocaleString('en-US')} {currencySymbol}</span>
                         </div>
-                        <div className="flex items-center justify-between gap-4">
+                        <div className="flex items-center justify-between gap-2.5">
                           <span className="text-blue-200 flex items-center gap-1">
                             <span className="w-2 h-2 rounded-xs bg-chart-retail" />
                             {t.retailRevenue}:
                           </span>
-                          <span className="font-mono font-bold">{prodRev.toLocaleString()} {currencySymbol}</span>
+                          <span className="font-mono font-bold">{prodRev.toLocaleString('en-US')} {currencySymbol}</span>
                         </div>
-                        <div className="flex items-center justify-between gap-4 pt-1 border-t border-stone-800 font-bold">
+                        <div className="flex items-center justify-between gap-2.5 pt-1 border-t border-stone-800 font-bold">
                           <span className="text-white">{t.totalAmount}:</span>
-                          <span className="font-mono text-accent-soft">{totRev.toLocaleString()} {currencySymbol}</span>
+                          <span className="font-mono text-accent-soft">{totRev.toLocaleString('en-US')} {currencySymbol}</span>
                         </div>
                       </div>
                     );
@@ -777,7 +606,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </div>
 
-      {/* Stream Selector Navigation Tabs */}
+      </details>{/* Stream Selector Navigation Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-stone-100 p-1.5 rounded-2xl border border-stone-200">
         <div className="flex items-center gap-1 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
           <button
@@ -1001,7 +830,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             SL-{sale.id.slice(-6).toUpperCase()}
                           </span>
                           <span className="text-[10px] text-stone-500">
-                            {new Date(sale.saleDate).toLocaleDateString()}
+                            {new Date(sale.saleDate).toLocaleDateString(undefined, { numberingSystem: 'latn' })}
                           </span>
                         </td>
                         <td className="py-3 px-4 align-middle">
@@ -1021,17 +850,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           ) : (
                             <span className="font-medium text-stone-700">{sale.customerName || 'Cash Customer'}</span>
                           )}
-                          {sale.customerPhone && <span className="text-[10px] text-stone-500 block font-mono">{sale.customerPhone}</span>}
+                          {sale.customerPhone && <span className="text-[10px] text-stone-500 block font-mono">{normalizeDigits(sale.customerPhone)}</span>}
                         </td>
                         <td className="py-3 px-4 align-middle font-mono">
-                          <span className="font-bold">{sale.quantity}x</span> @ {Number(sale.sellingPrice).toLocaleString()} {currencySymbol}
+                          <span className="font-bold">{sale.quantity}x</span> @ {Number(sale.sellingPrice).toLocaleString('en-US')} {currencySymbol}
                         </td>
                         <td className="py-3 px-4 align-middle">
                           <span className="font-mono font-black text-sm text-emerald-900 block">
-                            {Number(sale.totalAmount).toLocaleString()} {currencySymbol}
+                            {Number(sale.totalAmount).toLocaleString('en-US')} {currencySymbol}
                           </span>
                           <span className="text-[10px] font-bold text-emerald-700">
-                            +{Number(sale.profit).toLocaleString()} {currencySymbol} {t.profit}
+                            +{Number(sale.profit).toLocaleString('en-US')} {currencySymbol} {t.profit}
                           </span>
                         </td>
                         <td className="py-3 px-4 align-middle text-end">
@@ -1067,7 +896,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     onClick={() => setVisibleSaleCount(count => count + 20)}
                     className="ui-button ui-button--secondary px-5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-black transition cursor-pointer"
                   >
-                    {language === 'fa' ? 'نمایش ۲۰ مورد بیشتر' : language === 'ps' ? '۲۰ نور ریکارډونه وښایاست' : 'See 20 more records'}
+                    {language === 'fa' ? 'نمایش 20 مورد بیشتر' : language === 'ps' ? '20 نور ریکارډونه وښایاست' : 'See 20 more records'}
                   </button>
                 </div>
               )}
@@ -1160,7 +989,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                   <ExternalLink className="w-3 h-3 text-stone-400 group-hover/cust:text-accent-hover opacity-0 group-hover/cust:opacity-100 transition shrink-0" />
                                 </button>
                                 <div className="flex items-center gap-1.5 text-stone-500 font-mono text-[11px]">
-                                  <span>{order.customerPhone}</span>
+                                  <span>{normalizeDigits(order.customerPhone)}</span>
                                   {order.customerWhatsApp && (
                                     <a
                                       href={`https://wa.me/${order.customerWhatsApp.replace(/\D/g, '')}`}
@@ -1344,7 +1173,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             <span>{order.customerName}</span>
                             <ExternalLink className="w-3 h-3 text-stone-400 shrink-0" />
                           </button>
-                          <p className="text-xs text-stone-500 font-mono mt-0.5">{order.customerPhone}</p>
+                          <p className="text-xs text-stone-500 font-mono mt-0.5">{normalizeDigits(order.customerPhone)}</p>
                         </div>
                         <div className="text-end">
                           <span className="text-xs font-bold text-stone-800 block">{orderGarmentSummary(order)}</span>
@@ -1413,7 +1242,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     onClick={() => setVisibleOrderCount(count => count + 20)}
                     className="ui-button ui-button--secondary px-5 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 text-xs font-black transition cursor-pointer"
                   >
-                    {language === 'fa' ? 'نمایش ۲۰ مورد بیشتر' : language === 'ps' ? '۲۰ نور ریکارډونه وښایاست' : 'See 20 more records'}
+                    {language === 'fa' ? 'نمایش 20 مورد بیشتر' : language === 'ps' ? '20 نور ریکارډونه وښایاست' : 'See 20 more records'}
                   </button>
                 </div>
               )}
@@ -1435,7 +1264,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {paymentModalOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-surface w-full max-w-sm rounded-2xl p-5 shadow-2xl border border-stone-200 space-y-4">
+          <div className="bg-surface w-full max-w-sm rounded-2xl p-5 shadow-2xl border border-stone-200 space-y-2.5">
             <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <h3 className="font-black text-sm text-ink flex items-center gap-2">
                 <CreditCard className="w-4 h-4 text-accent" />
@@ -1529,17 +1358,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <div className="text-center pb-2 border-b-2 border-stone-950">
                 {shopSettings?.receiptShowLogo !== false && (
                   <img
-                    src={shopSettings?.logoUrl || '/royal-kawsar-logo.png'}
+                    src={shopSettings?.logoUrl || '/rayan-logo.jpg'}
                     alt="Shop Logo"
                     className="mx-auto h-12 w-12 object-contain mb-1"
                   />
                 )}
                 <h2 className="font-black text-sm text-stone-950 font-serif leading-tight break-all">
                   {language === 'fa' 
-                    ? (shopSettings?.shopNameFa || 'رایل کوثر برانډ فیشن')
+                    ? (shopSettings?.shopNameFa || 'Rayan Tailor Management')
                     : language === 'ps' 
-                    ? (shopSettings?.shopNamePs || 'رایل کوثر برانډ فیشن')
-                    : (shopSettings?.shopNameEn || 'ROYAL_KAWSAR_BRAND_FASHION')}
+                    ? (shopSettings?.shopNamePs || 'Rayan Tailor Management')
+                    : (shopSettings?.shopNameEn || 'Rayan Tailor Management')}
                 </h2>
                 <p className="text-[10px] text-stone-600 mt-0.5">
                   {language === 'fa' 
@@ -1566,7 +1395,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   </div>
                   <div className="w-1/2 p-1.5 flex items-center justify-between">
                     <span className="text-stone-600 text-[10px]">{language === 'fa' ? 'تاریخ:' : 'Date:'}</span>
-                    <span className="font-mono text-stone-950 text-[10px]">{new Date(activeRetailReceipt.saleDate).toLocaleDateString()}</span>
+                    <span className="font-mono text-stone-950 text-[10px]">{new Date(activeRetailReceipt.saleDate).toLocaleDateString(undefined, { numberingSystem: 'latn' })}</span>
                   </div>
                 </div>
                 {activeRetailReceipt.customerName && (
@@ -1592,14 +1421,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       <td className="p-1.5 text-start font-bold text-stone-950 border-r border-stone-950 align-top">
                         <div className="leading-tight">{activeRetailReceipt.productName}</div>
                         <div className="text-[9px] text-stone-500 font-normal mt-0.5 font-mono">
-                          @{Number(activeRetailReceipt.sellingPrice).toLocaleString()} {currencySymbol}
+                          @{Number(activeRetailReceipt.sellingPrice).toLocaleString('en-US')} {currencySymbol}
                         </div>
                       </td>
                       <td className="p-1.5 text-center font-mono font-black text-stone-950 border-r border-stone-950 align-top">
                         {activeRetailReceipt.quantity}
                       </td>
                       <td className="p-1.5 text-end font-mono font-black text-stone-950 align-top text-xs whitespace-nowrap">
-                        {Number(activeRetailReceipt.totalAmount).toLocaleString()} {currencySymbol}
+                        {Number(activeRetailReceipt.totalAmount).toLocaleString('en-US')} {currencySymbol}
                       </td>
                     </tr>
                     {activeRetailReceipt.notes && (
@@ -1622,14 +1451,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   </div>
                   <div className="w-1/2 p-1.5 flex items-center justify-between bg-stone-100">
                     <span className="text-[10px] text-stone-950 font-black uppercase">{language === 'fa' ? 'مجموع کل:' : 'TOTAL:'}</span>
-                    <span className="font-mono font-black text-sm text-stone-950 whitespace-nowrap">{Number(activeRetailReceipt.totalAmount).toLocaleString()} {currencySymbol}</span>
+                    <span className="font-mono font-black text-sm text-stone-950 whitespace-nowrap">{Number(activeRetailReceipt.totalAmount).toLocaleString('en-US')} {currencySymbol}</span>
                   </div>
                 </div>
               </div>
 
               {/* Footer */}
               <div className="text-center text-[10px] text-stone-600 pt-2 border-t border-dashed border-stone-400">
-                <p>{shopSettings?.receiptFooterFa || 'تشکر از انتخاب و خرید شما! اجناس تا ۳ روز قابل تعویض می‌باشد.'}</p>
+                <p>{shopSettings?.receiptFooterFa || 'تشکر از انتخاب و خرید شما! اجناس تا 3 روز قابل تعویض می‌باشد.'}</p>
                 <a href="https://rayan-tech-solution.tech" target="_blank" rel="noreferrer" className="mt-1 inline-block text-[8px] text-stone-400 underline">
                   Developed by: Rayan Tech solution
                 </a>

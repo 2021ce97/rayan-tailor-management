@@ -1,3 +1,4 @@
+import { shopFinances } from '../lib/finance';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Expense, ExpenseCategory, ShopSettings, Language, Order, ProductSale } from '../types';
 import { translations } from '../translations/i18n';
@@ -288,11 +289,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
   // Shop Cash Inflows vs Total Expenses -> Net Cash Balance
   const financialTotals = useMemo(() => {
-    const ordersCollected = (orders || []).reduce((sum, o) => sum + (Number(o.paidAmount) || 0), 0);
-    const retailCollected = (productSales || []).reduce((sum, s) => sum + (Number(s.totalAmount) || 0), 0);
-    const totalInflows = ordersCollected + retailCollected;
-    const totalExpenses = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-    const netCashBalance = totalInflows - totalExpenses;
+    const {tailorCollected:ordersCollected,retailCollected,totalShopCollected:totalInflows,totalShopExpenses:totalExpenses,totalShopNetCash:netCashBalance} = shopFinances(orders ?? [],productSales ?? [],expenses);
     return {
       ordersCollected,
       retailCollected,
@@ -385,9 +382,7 @@ drop policy if exists anon_manage_expenses on public.expenses;
               <h1 className="text-xl font-black text-stone-900 tracking-tight">
                 {t.expenses}
               </h1>
-              <p className="text-xs text-stone-500 font-medium">
-                {t.expensesNav} — {language === 'fa' ? 'ثبت و پیگیری مخارج، مصارف روزمره و نام اشخاص' : language === 'ps' ? 'د ورځني لګښتونو او اشخاصو ثبت' : 'Record & track shop operating expenses by person and date'}
-              </p>
+
             </div>
           </div>
         </div>
@@ -427,7 +422,7 @@ drop policy if exists anon_manage_expenses on public.expenses;
                 {t.moneyRefundedToast}
               </div>
               <div className="text-[11px] text-emerald-800 font-medium">
-                «{adjustmentToast.title}» — <span className="font-mono font-bold text-emerald-950">+{adjustmentToast.amount.toLocaleString()} {currencySymbol}</span> {language === 'fa' ? 'به صندوق و موجودی دکان تعدیل (اضافه) شد.' : language === 'ps' ? 'بېرته د دوکان نغدو پیسو ته ورزیاتې شوې.' : 'adjusted back into shop funds.'}
+                «{adjustmentToast.title}» — <span className="font-mono font-bold text-emerald-950">+{adjustmentToast.amount.toLocaleString('en-US')} {currencySymbol}</span> {language === 'fa' ? 'به صندوق و موجودی دکان تعدیل (اضافه) شد.' : language === 'ps' ? 'بېرته د دوکان نغدو پیسو ته ورزیاتې شوې.' : 'adjusted back into shop funds.'}
               </div>
             </div>
           </div>
@@ -448,110 +443,37 @@ drop policy if exists anon_manage_expenses on public.expenses;
             <div className="flex items-center gap-2 text-xs font-bold text-accent-soft">
               <Sparkles className="w-4 h-4 text-accent-soft" />
               <span>{t.netShopBalance}</span>
-              <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/30">
-                {language === 'fa' ? 'تعدیل خودکار با ثبت و حذف' : language === 'ps' ? 'د ثبت او ړنګولو سره اتومات حساب' : 'Live balance'}
-              </span>
+
             </div>
             <div className="text-2xl sm:text-3xl font-black font-mono text-emerald-200 tracking-tight">
-              {financialTotals.netCashBalance.toLocaleString()} <span className="text-xs font-bold text-stone-300">{currencySymbol}</span>
+              {financialTotals.netCashBalance.toLocaleString('en-US')} <span className="text-xs font-bold text-stone-300">{currencySymbol}</span>
             </div>
-            <p className="text-[11px] text-stone-300 font-medium max-w-xl">
-              {language === 'fa' 
-                ? 'مجموع پول نقد دریافتی دکان منفی مصارف عملیاتی. هرگاه مصرفی را حذف کنید، پول آن فوراً به دخل دکان برگشت داده می‌شود.' 
-                : language === 'ps' 
-                ? 'د دوکان ټولې ترلاسه شوې نغدې پیسې منفي لګښتونه. کله چې لګښت ړنګ کړئ، پیسې یې سمدستي بېرته دلته جمع کېږي.' 
-                : 'Collected payments minus shop expenses.'}
-            </p>
+
           </div>
 
           <div className="flex items-center gap-3 bg-stone-950/60 border border-stone-800/80 p-3 rounded-xl shrink-0">
             <div className="text-start">
               <div className="text-[10px] font-bold text-stone-300 uppercase tracking-wider">{t.totalInflows}</div>
               <div className="text-sm font-bold font-mono text-stone-200">
-                +{financialTotals.totalInflows.toLocaleString()} <span className="text-[10px] text-stone-300">{currencySymbol}</span>
+                +{financialTotals.totalInflows.toLocaleString('en-US')} <span className="text-[10px] text-stone-300">{currencySymbol}</span>
               </div>
             </div>
             <div className="text-stone-600 font-bold">−</div>
             <div className="text-start">
               <div className="text-[10px] font-bold text-rose-200 uppercase tracking-wider">{t.totalExpenses}</div>
               <div className="text-sm font-bold font-mono text-rose-200">
-                -{financialTotals.totalExpenses.toLocaleString()} <span className="text-[10px] text-rose-200">{currencySymbol}</span>
+                -{financialTotals.totalExpenses.toLocaleString('en-US')} <span className="text-[10px] text-rose-200">{currencySymbol}</span>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* KPI Statistic Cards */}
-      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {/* Total Expenses */}
-        <div className="ui-summary tone-rose bg-surface p-4 sm:p-5 rounded-2xl border border-stone-200 shadow-sm relative overflow-hidden">
-          <div className="flex items-center justify-between text-stone-500 text-xs font-bold mb-2">
-            <span>{t.totalExpenses}</span>
-            <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
-              <TrendingDown className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-stone-900 font-mono tracking-tight">
-            {stats.total.toLocaleString()} <span className="text-xs font-bold text-stone-500">{currencySymbol}</span>
-          </div>
-          <div className="mt-1 text-[11px] text-stone-500 font-medium">
-            {stats.count} {language === 'fa' ? 'مصرف ثبت شده' : language === 'ps' ? 'ثبت شوي لګښتونه' : 'records registered'}
-          </div>
-        </div>
-
-        {/* This Month's Expenses */}
-        <div className="ui-summary tone-violet bg-surface p-4 sm:p-5 rounded-2xl border border-stone-200 shadow-sm">
-          <div className="flex items-center justify-between text-stone-500 text-xs font-bold mb-2">
-            <span>{t.thisMonthExpenses}</span>
-            <div className="w-7 h-7 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center">
-              <Calendar className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-teal-700 font-mono tracking-tight">
-            {stats.thisMonth.toLocaleString()} <span className="text-xs font-bold text-teal-600">{currencySymbol}</span>
-          </div>
-          <div className="mt-1 text-[11px] text-stone-500 font-medium">
-            {new Date().toLocaleDateString(language === 'en' ? 'en-US' : 'fa-AF', { month: 'long', year: 'numeric' })}
-          </div>
-        </div>
-
-        {/* Today's Expenses */}
-        <div className="ui-summary tone-blue bg-surface p-4 sm:p-5 rounded-2xl border border-stone-200 shadow-sm">
-          <div className="flex items-center justify-between text-stone-500 text-xs font-bold mb-2">
-            <span>{t.todayExpenses}</span>
-            <div className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
-              <Sparkles className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-sky-700 font-mono tracking-tight">
-            {stats.today.toLocaleString()} <span className="text-xs font-bold text-sky-600">{currencySymbol}</span>
-          </div>
-          <div className="mt-1 text-[11px] text-stone-500 font-medium">
-            {new Date().toLocaleDateString(language === 'en' ? 'en-US' : 'fa-AF', { weekday: 'short', day: 'numeric', month: 'short' })}
-          </div>
-        </div>
-
-        {/* Average per Expense */}
-        <div className="ui-summary tone-clay bg-surface p-4 sm:p-5 rounded-2xl border border-stone-200 shadow-sm">
-          <div className="flex items-center justify-between text-stone-500 text-xs font-bold mb-2">
-            <span>{t.averageExpense}</span>
-            <div className="w-7 h-7 rounded-lg bg-stone-100 text-stone-600 flex items-center justify-center">
-              <Receipt className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-stone-800 font-mono tracking-tight">
-            {stats.average.toLocaleString()} <span className="text-xs font-bold text-stone-500">{currencySymbol}</span>
-          </div>
-          <div className="mt-1 text-[11px] text-stone-500 font-medium">
-            {language === 'fa' ? 'میانگین هر قلم مصرف' : language === 'ps' ? 'د هر لګښت اوسط کچه' : 'Average per registered cost'}
-          </div>
-        </div>
-      </div>
-
+      <dl className="shop-statline">{[[t.totalExpenses,stats.total],[t.thisMonthExpenses,stats.thisMonth],[t.todayExpenses,stats.today],[t.averageExpense,stats.average]].map(([label,value]) =>
+        <div key={label}><dt>{label}</dt><dd>{Number(value).toLocaleString('en-US')} {currencySymbol}</dd></div>)}</dl>
       {/* Filter and Search Bar */}
       <div className="bg-surface p-4 rounded-2xl border border-stone-200 shadow-sm space-y-3">
-        <div className="flex flex-col md:flex-row gap-3">
+        <div className="expense-filters">
           {/* Search Input */}
           <div className="flex-1 relative">
             <Search className={`w-4 h-4 absolute top-1/2 -translate-y-1/2 text-stone-400 ${isRtl ? 'right-3' : 'left-3'}`} />
@@ -794,7 +716,7 @@ drop policy if exists anon_manage_expenses on public.expenses;
                       {/* Amount */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <span className="font-mono font-black text-rose-700 text-sm">
-                          {Number(exp.amount).toLocaleString()}
+                          {Number(exp.amount).toLocaleString('en-US')}
                         </span>{' '}
                         <span className="text-[10px] font-bold text-stone-500">{currencySymbol}</span>
                       </td>
@@ -859,7 +781,7 @@ drop policy if exists anon_manage_expenses on public.expenses;
                     </div>
                     <div className="text-end">
                       <div className="font-mono font-black text-rose-700 text-base">
-                        {Number(exp.amount).toLocaleString()} <span className="text-[10px] font-bold text-stone-500">{currencySymbol}</span>
+                        {Number(exp.amount).toLocaleString('en-US')} <span className="text-[10px] font-bold text-stone-500">{currencySymbol}</span>
                       </div>
                       <span className="text-[10px] text-stone-500 capitalize">
                         {exp.paymentMethod || 'cash'}
@@ -1233,7 +1155,7 @@ drop policy if exists anon_manage_expenses on public.expenses;
                   {t.moneyAdjustedNotice}
                 </div>
                 <div className="text-lg font-black font-mono text-emerald-800 mt-0.5">
-                  +{Number(deleteTarget.amount).toLocaleString()} <span className="text-xs">{currencySymbol}</span>
+                  +{Number(deleteTarget.amount).toLocaleString('en-US')} <span className="text-xs">{currencySymbol}</span>
                 </div>
                 <div className="text-[11px] text-emerald-700 mt-1 leading-relaxed font-medium">
                   {language === 'fa' 

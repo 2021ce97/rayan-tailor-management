@@ -251,13 +251,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             </div>
             <span>{t.productsInventory}</span>
           </h1>
-          <p className="text-xs text-stone-700 font-medium mt-1">
-            {language === 'fa' 
-              ? 'مدیریت اجناس و محصولات دکان (بوت، ساعت، عطر و غیره) با ثبت قیمت خرید و تعیین قیمت فروش هنگام معامله'
-              : language === 'ps'
-              ? 'د هټۍ د توکو اداره (بوټان، ساعتونه، عطرونه او نور) د پېرودلو بیې سره او د پلور په وخت د پلور بیې ټاکل'
-              : 'Manage shop products (Shoes, Watches, Perfumes) with purchase price tracking and flexible selling price on sale'}
-          </p>
+
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -332,7 +326,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               {language === 'fa' ? 'سرمایه جنس گدام' : language === 'ps' ? 'د ګدام سرمایه' : 'Inventory Cost'}
             </span>
             <span className="text-xl font-black text-ink font-mono mt-0.5 block">
-              {summary.totalInventoryValue.toLocaleString()} <span className="text-xs font-normal text-stone-700">{currencySymbol}</span>
+              {summary.totalInventoryValue.toLocaleString('en-US')} <span className="text-xs font-normal text-stone-700">{currencySymbol}</span>
             </span>
           </div>
           <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
@@ -346,7 +340,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               {language === 'fa' ? 'مجموع مفاد فروش' : language === 'ps' ? 'د پلور ټوله ګټه' : 'Total Sales Profit'}
             </span>
             <span className="text-xl font-black text-emerald-600 font-mono mt-0.5 block">
-              +{summary.totalProfit.toLocaleString()} <span className="text-xs font-normal text-stone-700">{currencySymbol}</span>
+              +{summary.totalProfit.toLocaleString('en-US')} <span className="text-xs font-normal text-stone-700">{currencySymbol}</span>
             </span>
           </div>
           <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
@@ -594,7 +588,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                     <div className="w-full lg:col-span-2 text-xs">
                       <span className="text-[10px] text-stone-700 block lg:hidden">{t.purchasePrice}:</span>
                       <span className="font-mono font-black text-ink text-sm">
-                        {Number(product.purchasePrice).toLocaleString()} <span className="text-[11px] font-normal text-stone-700">{currencySymbol}</span>
+                        {Number(product.purchasePrice).toLocaleString('en-US')} <span className="text-[11px] font-normal text-stone-700">{currencySymbol}</span>
                       </span>
                       <span className="text-[10px] text-stone-700 block mt-0.5">
                         {language === 'fa' ? '(قیمت خرید)' : '(Purchase Cost)'}
@@ -740,16 +734,16 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                         {sale.quantity}
                       </td>
                       <td className="py-3 px-4 font-mono text-stone-700">
-                        {sale.purchasePrice.toLocaleString()} {currencySymbol}
+                        {sale.purchasePrice.toLocaleString('en-US')} {currencySymbol}
                       </td>
                       <td className="py-3 px-4 font-mono font-bold text-ink">
-                        {sale.sellingPrice.toLocaleString()} {currencySymbol}
+                        {sale.sellingPrice.toLocaleString('en-US')} {currencySymbol}
                       </td>
                       <td className="py-3 px-4 font-mono font-black text-stone-900">
-                        {sale.totalAmount.toLocaleString()} {currencySymbol}
+                        {sale.totalAmount.toLocaleString('en-US')} {currencySymbol}
                       </td>
                       <td className="py-3 px-4 font-mono font-bold text-emerald-600">
-                        +{sale.profit.toLocaleString()} {currencySymbol}
+                        +{sale.profit.toLocaleString('en-US')} {currencySymbol}
                       </td>
                       <td className="py-3 px-4 text-stone-700">
                         {sale.customerName || '—'}
@@ -903,7 +897,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                   rows={2}
                   value={formData.description}
                   onChange={e => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="e.g. سایز ۴۱ و ۴۲، رنگ قهوه‌ای تیره..."
+                  placeholder="e.g. سایز 41 و 42، رنگ قهوه‌ای تیره..."
                   className="w-full px-3.5 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs font-medium focus:bg-surface focus:border-accent outline-hidden"
                 />
               </div>

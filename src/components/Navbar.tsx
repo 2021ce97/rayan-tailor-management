@@ -2,19 +2,18 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Language, ShopSettings } from '../types';
 import { translations } from '../translations/i18n';
 import { 
-  Menu, 
+  LayoutGrid, LogOut,
   Globe, 
   ChevronDown,
   Check,
   Search
 } from 'lucide-react';
-import { MainNavTab, SettingsSubTab } from './Sidebar';
+import { MainNavTab, SettingsSubTab } from './ShopHome';
 
 interface NavbarProps {
   currentTab: MainNavTab;
   language: Language;
   shopSettings: ShopSettings;
-  onToggleSidebar: () => void;
   onTabChange: (tab: MainNavTab, subTab?: SettingsSubTab) => void;
   onLanguageChange: (lang: Language) => void;
   onSignOut?: () => void;
@@ -25,9 +24,9 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({
   language,
   shopSettings,
-  onToggleSidebar,
   onTabChange,
   onLanguageChange,
+  onSignOut,
   onSearchOrders,
 }) => {
   const t = translations[language];
@@ -63,26 +62,26 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             {/* Sidebar toggle button */}
             <button
-              onClick={onToggleSidebar}
-              id="sidebar-toggle-btn"
+              onClick={() => onTabChange('home')}
+              id="home-menu-btn"
               className="p-2.5 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-100 transition cursor-pointer shrink-0"
               title={t.menu}
-              aria-label="Toggle Navigation Menu"
+              aria-label={t.menu}
             >
-              <Menu className="w-5 h-5" />
+              <LayoutGrid className="w-5 h-5" />
             </button>
 
             {/* Shop Brand */}
             <div 
-              onClick={() => onTabChange('dashboard')}
+              onClick={() => onTabChange('home')}
               className="flex items-center gap-2 sm:gap-2.5 cursor-pointer group min-w-0"
             >
               <div className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 overflow-hidden rounded-xl bg-stone-900 shadow-xs transition group-hover:scale-105">
-                <img src={shopSettings.logoUrl || '/royal-kawsar-logo.png'} alt="Royal Kawsar Brand Fashion" className="h-full w-full object-contain" />
+                <img src={shopSettings.logoUrl || '/rayan-logo.jpg'} alt="Rayan Tailor Management" className="h-full w-full object-contain" />
               </div>
               <div className="min-w-0">
                 <h1 className="font-extrabold text-xs sm:text-base text-stone-900 tracking-tight leading-tight flex items-center gap-2 min-w-0">
-                  <span className="truncate block max-w-[42vw] sm:max-w-none">{shopTitle || 'ROYAL_KAWSAR_BRAND_FASHION'}</span>
+                  <span className="truncate block max-w-[42vw] sm:max-w-none">{shopTitle || 'Rayan Tailor Management'}</span>
                 </h1>
                 <p className="text-[10px] text-teal-700 font-semibold hidden sm:block">
                   {t.appSubtitle}
@@ -112,6 +111,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               />
             </div>
 
+            <button type="button" onClick={onSignOut} title={t.signOut} aria-label={t.signOut} className="p-2 rounded-lg text-stone-700 hover:bg-rose-50 hover:text-rose-800"><LogOut size={18}/></button>
             {/* Compact Language Selector Dropdown - Showing only the selected language */}
             <div className="relative" ref={langDropdownRef}>
               <button

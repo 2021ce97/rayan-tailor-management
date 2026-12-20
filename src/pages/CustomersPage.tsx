@@ -1,3 +1,4 @@
+import { normalizeDigits } from '../lib/search';
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Customer, 
@@ -373,9 +374,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               {t.customers}
             </h1>
           </div>
-          <p className="text-xs text-muted mt-0.5">
-            {allCustomers.length} {t.customersList} • {t.newCustomerAutoSaved}
-          </p>
+
         </div>
       </div>
 
@@ -520,7 +519,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                     </h2>
                     <div className="flex items-center gap-2 text-xs text-muted font-mono mt-0.5">
                       <Phone className="w-3.5 h-3.5" />
-                      <span>{activeCustomer.phone}</span>
+                      <span>{normalizeDigits(activeCustomer.phone)}</span>
                       {activeCustomer.whatsapp && activeCustomer.whatsapp !== activeCustomer.phone && (
                         <span className="text-emerald-700 font-semibold">WA: {activeCustomer.whatsapp}</span>
                       )}
@@ -642,7 +641,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                   </span>
                   <div className="flex items-baseline gap-1 mt-0.5">
                     <span className="font-mono font-black text-sm text-ink">
-                      {customerStats.totalOrderSpend.toLocaleString()}
+                      {customerStats.totalOrderSpend.toLocaleString('en-US')}
                     </span>
                     <span className="text-[10px] text-stone-500">{currencySymbol}</span>
                     <span className="text-[10px] font-bold text-stone-600 ms-auto">
@@ -657,7 +656,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                   </span>
                   <div className="flex items-baseline gap-1 mt-0.5">
                     <span className="font-mono font-black text-sm text-emerald-900">
-                      {customerStats.totalProductSpend.toLocaleString()}
+                      {customerStats.totalProductSpend.toLocaleString('en-US')}
                     </span>
                     <span className="text-[10px] text-emerald-700">{currencySymbol}</span>
                     <span className="text-[10px] font-bold text-emerald-700 ms-auto">
@@ -672,7 +671,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                   </span>
                   <div className="flex items-baseline gap-1 mt-0.5">
                     <span className="font-mono font-black text-sm text-rose-700">
-                      {customerStats.totalOrderBalance.toLocaleString()}
+                      {customerStats.totalOrderBalance.toLocaleString('en-US')}
                     </span>
                     <span className="text-[10px] text-rose-600">{currencySymbol}</span>
                   </div>
@@ -823,10 +822,10 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                             </span>
                             <span>•</span>
                             <span className="font-bold text-ink">
-                              {sale.totalAmount.toLocaleString()} {currencySymbol}
+                              {sale.totalAmount.toLocaleString('en-US')} {currencySymbol}
                             </span>
                             <span className="text-stone-400">
-                              ({sale.sellingPrice.toLocaleString()} {currencySymbol}/{t.units || 'unit'})
+                              ({sale.sellingPrice.toLocaleString('en-US')} {currencySymbol}/{t.units || 'unit'})
                             </span>
                             {sale.paymentMethod && (
                               <span className="text-[10px] uppercase font-bold text-stone-500 font-sans">

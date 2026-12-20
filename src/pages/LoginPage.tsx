@@ -1,3 +1,4 @@
+import { enterDemo } from '../services/demo';
 import React, { useState } from 'react';
 import { Language, ShopSettings } from '../types';
 import { translations } from '../translations/i18n';
@@ -46,6 +47,10 @@ export const LoginView: React.FC<LoginViewProps> = ({
     setIsLoading(true);
 
     try {
+      if (email.trim().toLowerCase() === 'demo') {
+        if (password !== 'TailorDemo26') throw new Error('Invalid demo password');
+        return enterDemo();
+      }
       const { data, error: loginError } = await supabase.auth.signInWithPassword({
         email: email.trim().toLowerCase(),
         password,
@@ -62,10 +67,10 @@ export const LoginView: React.FC<LoginViewProps> = ({
   };
 
   const shopTitle = language === 'ps' 
-    ? shopSettings.shopNamePs || 'رایل کوثر برانډ فیشن'
+    ? shopSettings.shopNamePs || 'Rayan Tailor Management'
     : language === 'fa' 
-    ? shopSettings.shopNameFa || 'رایل کوثر برانډ فیشن'
-    : shopSettings.shopNameEn || 'ROYAL_KAWSAR_BRAND_FASHION';
+    ? shopSettings.shopNameFa || 'Rayan Tailor Management'
+    : shopSettings.shopNameEn || 'Rayan Tailor Management';
 
   return (
     <div className="min-h-screen bg-night text-stone-100 flex flex-col justify-between selection:bg-accent/40 relative overflow-hidden">
@@ -81,7 +86,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
             <span>{language === 'fa' ? 'بازگشت' : language === 'ps' ? 'بېرته' : 'Back'}</span>
           </a>
           <div className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center text-white font-black shadow-lg shadow-accent/20">
-            <img src={shopSettings.logoUrl || '/royal-kawsar-logo.png'} alt="Royal Kawsar Brand Fashion" className="h-full w-full rounded-xl object-contain" />
+            <img src={shopSettings.logoUrl || '/rayan-logo.jpg'} alt="Rayan Tailor Management" className="h-full w-full rounded-xl object-contain" />
           </div>
           <div className="hidden sm:block min-w-0">
             <span className="font-extrabold text-sm sm:text-base text-white tracking-wide block break-all leading-tight">
@@ -136,22 +141,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
       </header>
 
       {/* Main Login Card Container */}
-      <main className="w-full max-w-md mx-auto px-4 py-8 z-10">
-        <div className="bg-night-raised border border-night-line hover:border-accent/40 transition-colors duration-300 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-black/80 relative">
-          
-          {/* Card Top Brand Badge */}
-          <div className="text-center mb-6">
-            <div className="inline-flex items-center justify-center w-24 h-24 rounded-2xl bg-accent mb-4 shadow-xl shadow-accent/25 ring-4 ring-accent/10 overflow-hidden">
-              <img src={shopSettings.logoUrl || '/royal-kawsar-logo.png'} alt="Royal Kawsar Brand Fashion" className="h-full w-full object-contain" />
-            </div>
-            <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight break-all leading-tight">
-              {t.loginTitle}
-            </h2>
-            <p className="text-xs sm:text-sm text-stone-300 mt-1">
-              {t.loginSubtitle}
-            </p>
-          </div>
-
+      <main className="rayan-login">
+        <div className="rayan-photo"><img src="/tailor-workshop.jpg" alt="" /><h1 dir="ltr">Rayan Tailor<br/>Management</h1><p>{language === 'en' ? 'From the first measurement to the final fitting.' : language === 'fa' ? 'از نخستین اندازه‌گیری تا پروی نهایی.' : 'له لومړۍ اندازې تر وروستۍ ازموینې پورې.'}</p></div>
+        <div className="rayan-signin">
+          <img src="/rayan-logo.jpg" alt="Rayan Tech Solutions" width="72" height="72" className="rounded-full mb-4"/>
+          <h2 className="text-2xl font-bold mb-5">{language === 'en' ? 'Sign in' : language === 'fa' ? 'ورود به سیستم' : 'سیستم ته ننوتل'}</h2>
           {/* Error Alert Message */}
           {error && (
             <div className="mb-5 p-3.5 bg-rose-950/70 border border-rose-800/80 rounded-xl text-rose-200 text-xs flex items-start gap-2.5 animate-fadeIn">
@@ -168,7 +162,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 htmlFor="login-email" 
                 className="block text-xs font-bold text-stone-300 mb-1.5"
               >
-                {t.email}
+                {language === 'fa' ? 'ایمیل یا نام کاربری' : language === 'ps' ? 'بریښنالیک یا کارن نوم' : 'Email or username'}
               </label>
               <div className="relative">
                 <div className={`absolute inset-y-0 ${isRtl ? 'right-0 pr-3.5' : 'left-0 pl-3.5'} flex items-center pointer-events-none text-stone-300`}>
@@ -176,7 +170,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 </div>
                 <input
                   id="login-email"
-                  type="email"
+                  type="text" autoComplete="username"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -235,32 +229,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <span>{isLoading ? t.loading : t.signInBtn}</span>
             </button>
           </form>
+          <p dir="ltr" className="text-center text-xs text-stone-300 py-3">Demo login · <strong>demo</strong> / <strong>TailorDemo26</strong></p>
 
-          {/* Credentials Info Footnote */}
-          <div className="mt-6 pt-5 border-t border-stone-800 text-center">
-            <div className="inline-flex items-center gap-1.5 text-[11px] text-stone-300">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>{language === 'fa' ? 'دسترسی امن مدیر خیاطی' : language === 'ps' ? 'د خیاطۍ مدیر خوندي لاسرسی' : 'Secure Tailor Shop Management'}</span>
-            </div>
           </div>
-        </div>
-
-        {/* Feature Highlights Bento Badges */}
-        <div className="grid grid-cols-2 gap-2.5 mt-4">
-          <div className="p-3 bg-ink/80 border border-stone-800/80 rounded-2xl flex items-center gap-2.5">
-            <Ruler className="w-4 h-4 text-accent-soft shrink-0" />
-            <div className="text-[11px] text-stone-300 font-medium leading-tight">
-              {language === 'fa' ? 'ثبت اندازه‌های دقیق' : language === 'ps' ? 'د دقیقو اندازو ثبت' : 'Bespoke Measurements'}
-            </div>
-          </div>
-
-          <div className="p-3 bg-ink/80 border border-stone-800/80 rounded-2xl flex items-center gap-2.5">
-            <FileText className="w-4 h-4 text-accent-soft shrink-0" />
-            <div className="text-[11px] text-stone-300 font-medium leading-tight">
-              {language === 'fa' ? 'چاپ بل و بارکود' : language === 'ps' ? 'د بِل او بارکوډ چاپ' : 'Printable Receipts'}
-            </div>
-          </div>
-        </div>
       </main>
 
       {/* Footer */}

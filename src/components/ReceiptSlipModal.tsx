@@ -1,3 +1,4 @@
+import { normalizeDigits } from '../lib/search';
 import React, { useRef, useState, useEffect } from 'react';
 import { 
   Order, 
@@ -206,7 +207,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
     ? (shopSettings.currencyFa || 'افغانی')
     : (shopSettings.currencySymbol || shopSettings.currencyEn || 'AFN');
 
-  const logoUrl = shopSettings.logoUrl || '/royal-kawsar-logo.png';
+  const logoUrl = shopSettings.logoUrl || '/rayan-logo.jpg';
   const showLogo = shopSettings.receiptShowLogo !== false;
   const showBarcode = shopSettings.receiptShowBarcode !== false;
   const fabricSourceLabel = order.isCustomerFabric ? dict.customerFabric : dict.shopFabric;
@@ -377,7 +378,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
       {/* Reference-inspired monochrome header: code, identity and logo. */}
       <div className="grid grid-cols-[58px_1fr_58px] items-center gap-1 border-b-2 border-stone-950 pb-1 mb-1">
         <div className="flex h-14 items-center justify-center">
-          <QrCodeView value={SHOP_QR_URL} size={54} label="Royal Kawsar website QR code" />
+          <QrCodeView value={SHOP_QR_URL} size={54} label="Shop website QR code" />
         </div>
         <div className="min-w-0 text-center">
           <h1 className="text-base sm:text-lg font-black tracking-tight text-stone-950 font-serif leading-tight break-words">{shopName}</h1>
@@ -393,7 +394,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
       <div className="grid grid-cols-2 border-2 border-stone-950 divide-x-2 divide-stone-950 text-[10px] font-bold bg-white mb-1">
         <div className="p-1 flex items-center justify-between">
           <span className="text-stone-700 text-[9.5px]">{dict.bill}:</span>
-          <span className="font-mono font-black text-stone-950 text-xs">{order.orderNumber}</span>
+          <span className="font-mono font-black text-stone-950 text-xs">{normalizeDigits(order.orderNumber)}</span>
         </div>
         <div className="p-1 flex items-center justify-between">
           <span className="text-stone-700 text-[9.5px]">{dict.customer}:</span>
@@ -543,7 +544,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
       {/* 1. Compact header with permanent website QR. */}
       <div className="grid grid-cols-[58px_1fr_58px] items-center gap-1 border-b-2 border-stone-950 pb-1 mb-1">
         <div className="flex h-14 items-center justify-center">
-          <QrCodeView value={SHOP_QR_URL} size={54} label="Royal Kawsar website QR code" />
+          <QrCodeView value={SHOP_QR_URL} size={54} label="Shop website QR code" />
         </div>
         <div className="min-w-0 text-center">
           <h1 className="text-base sm:text-lg font-black tracking-tight text-stone-950 font-serif leading-tight break-words">{shopName}</h1>
@@ -591,7 +592,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
           </div>
           <div className="flex items-center justify-between px-1">
             <span className="text-stone-700 text-[9.5px]">{dict.contact}:</span>
-            <span className="font-mono text-stone-950 font-bold text-xs">{order.customerPhone}</span>
+            <span className="font-mono text-stone-950 font-bold text-xs">{normalizeDigits(order.customerPhone)}</span>
           </div>
         </div>
         <div className="bg-white px-2 py-1">

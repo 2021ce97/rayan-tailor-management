@@ -30,3 +30,7 @@ The migration removes bill-number uniqueness while preserving each order's inter
 ## Production
 
 Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the deployment provider, then run `npm run build`....,,,,..m.....
+
+## Operations
+
+Apply the order-cost migration before deploying this client. Enter both costs per order, including explicit zeros, or leave both blank for the historical 30% estimate. Avoid counting the same direct cost again as an operating expense. Run `npm test` with Node 22.13 or later. See [database recovery and load measurements](docs/database-recovery.md).

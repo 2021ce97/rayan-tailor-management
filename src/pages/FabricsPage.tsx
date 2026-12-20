@@ -191,13 +191,7 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
             <h1 className="text-xl font-black text-ink tracking-tight">
               {t.fabricInventory}
             </h1>
-            <p className="text-xs text-stone-700 font-medium">
-              {language === 'fa' 
-                ? 'مدیریت موجودی رخت‌ها، قیمت فی متر و موجودی گدام' 
-                : language === 'ps' 
-                ? 'د رختونو موجودي، د متر بیه او د ذخیرې مدیریت'
-                : 'Manage shop fabrics stock, meters available and price per meter'}
-            </p>
+
           </div>
         </div>
 
@@ -233,7 +227,7 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
               {language === 'fa' ? 'مجموع موجودی (متر)' : language === 'ps' ? 'ټوله ذخیره (متره)' : 'Total Stock'}
             </span>
             <span className="text-xl font-black text-ink font-mono mt-0.5 block">
-              {summary.totalMeters.toLocaleString()} <span className="text-xs font-normal text-stone-700">{t.meters}</span>
+              {summary.totalMeters.toLocaleString('en-US')} <span className="text-xs font-normal text-stone-700">{t.meters}</span>
             </span>
           </div>
           <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
@@ -261,7 +255,7 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
               {language === 'fa' ? 'ارزش کل موجودی' : language === 'ps' ? 'د ذخیرې ټول ارزښت' : 'Inventory Value'}
             </span>
             <span className="text-xl font-black text-ink font-mono mt-0.5 block">
-              {summary.totalValue.toLocaleString()} <span className="text-xs font-normal text-stone-700">{currencySymbol}</span>
+              {summary.totalValue.toLocaleString('en-US')} <span className="text-xs font-normal text-stone-700">{currencySymbol}</span>
             </span>
           </div>
           <div className="w-9 h-9 rounded-xl bg-stone-100 border border-stone-200 flex items-center justify-center text-stone-700">
@@ -486,10 +480,10 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
                 {/* 4. Price per meter & Total Row Value */}
                 <div className="w-full lg:col-span-2 text-xs">
                   <div className="font-mono font-extrabold text-ink text-sm">
-                    {Number(fabric.pricePerMeter).toLocaleString()} <span className="text-[11px] font-normal text-stone-700">{currencySymbol} / {t.meters}</span>
+                    {Number(fabric.pricePerMeter).toLocaleString('en-US')} <span className="text-[11px] font-normal text-stone-700">{currencySymbol} / {t.meters}</span>
                   </div>
                   <div className="text-[10px] text-stone-700 font-mono mt-0.5">
-                    {language === 'fa' ? 'ارزش:' : language === 'ps' ? 'ارزښت:' : 'Value:'} {totalRowValue.toLocaleString()} {currencySymbol}
+                    {language === 'fa' ? 'ارزش:' : language === 'ps' ? 'ارزښت:' : 'Value:'} {totalRowValue.toLocaleString('en-US')} {currencySymbol}
                   </div>
                 </div>
 

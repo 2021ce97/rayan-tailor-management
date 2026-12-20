@@ -126,10 +126,10 @@ export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
   const handleTestPrint = async () => {
     if (!previewRef.current) return;
     const shopName = language === 'ps' 
-      ? (settings.shopNamePs || 'رایل کوثر برانډ فیشن')
+      ? (settings.shopNamePs || 'Rayan Tailor Management')
       : language === 'fa' 
-      ? (settings.shopNameFa || 'رایل کوثر برانډ فیشن')
-      : (settings.shopNameEn || 'ROYAL_KAWSAR_BRAND_FASHION');
+      ? (settings.shopNameFa || 'Rayan Tailor Management')
+      : (settings.shopNameEn || 'Rayan Tailor Management');
 
     await printReceiptElement(previewRef.current, {
       title: `${shopName} - Test Receipt Slip`,
@@ -190,9 +190,9 @@ export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
           </div>
           <p className="text-xs text-muted mt-1 max-w-2xl">
             {language === 'fa'
-              ? 'نوع کاغذ چاپ (پرینتر حرارتی POS ۸۰ میلی‌متر، ۵۸ میلی‌متر یا کاغذ رسمی A4)، استایل رسید و اطلاعات مندرج در بل را مطابق نیاز دکان خود تنظیم نمایید.'
+              ? 'نوع کاغذ چاپ (پرینتر حرارتی POS 80 میلی‌متر، 58 میلی‌متر یا کاغذ رسمی A4)، استایل رسید و اطلاعات مندرج در بل را مطابق نیاز دکان خود تنظیم نمایید.'
               : language === 'ps'
-              ? 'د چاپ بڼه (حرارتي ۸۰ ملي متر، ۵۸ ملي متر یا رسمي A4 پاڼه)، د بِل سټایل او چاپ کېدونکي مالومات وټاکئ.'
+              ? 'د چاپ بڼه (حرارتي 80 ملي متر، 58 ملي متر یا رسمي A4 پاڼه)، د بِل سټایل او چاپ کېدونکي مالومات وټاکئ.'
               : 'Configure default print layout (Thermal POS 80mm, 58mm, or standard A4 format), typography styling, and receipt content.'}
           </p>
         </div>
@@ -234,7 +234,7 @@ export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
               <div className="flex items-center gap-2">
                 <Printer className="w-4 h-4 text-accent" />
                 <h4 className="font-bold text-xs text-ink uppercase tracking-wider">
-                  {language === 'fa' ? '۱. فرمت پیش‌فرض کاغذ و پرینتر' : language === 'ps' ? '۱. د کاغذ او پرینټر اصلي بڼه' : '1. Default Paper & Printer Format'}
+                  {language === 'fa' ? '1. فرمت پیش‌فرض کاغذ و پرینتر' : language === 'ps' ? '1. د کاغذ او پرینټر اصلي بڼه' : '1. Default Paper & Printer Format'}
                 </h4>
               </div>
               <span className="text-[11px] font-mono text-muted font-bold">
@@ -295,7 +295,7 @@ export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
                     <Printer className="w-4 h-4" />
                   </div>
                   <h5 className="font-bold text-xs text-ink">
-                    {language === 'fa' ? 'حرارتی ۸۰ میلی‌متر' : language === 'ps' ? 'حرارتي ۸۰ ملي متر' : 'Thermal 80mm POS'}
+                    {language === 'fa' ? 'حرارتی 80 میلی‌متر' : language === 'ps' ? 'حرارتي 80 ملي متر' : 'Thermal 80mm POS'}
                   </h5>
                   <p className="text-[10px] text-muted mt-1 leading-snug">
                     {language === 'fa' 
@@ -328,7 +328,7 @@ export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
                     <Smartphone className="w-4 h-4" />
                   </div>
                   <h5 className="font-bold text-xs text-ink">
-                    {language === 'fa' ? 'حرارتی ۵۸ میلی‌متر' : language === 'ps' ? 'حرارتي ۵۸ ملي متر' : 'Thermal 58mm Mini'}
+                    {language === 'fa' ? 'حرارتی 58 میلی‌متر' : language === 'ps' ? 'حرارتي 58 ملي متر' : 'Thermal 58mm Mini'}
                   </h5>
                   <p className="text-[10px] text-muted mt-1 leading-snug">
                     {language === 'fa'
@@ -383,7 +383,7 @@ export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-accent" />
                 <h4 className="font-bold text-xs text-ink uppercase tracking-wider">
-                  {language === 'fa' ? '۲. استایل ظاهری چاپ رسید' : language === 'ps' ? '۲. د چاپ ډیزاین او سټایل' : '2. Receipt Visual Style Variant'}
+                  {language === 'fa' ? '2. استایل ظاهری چاپ رسید' : language === 'ps' ? '2. د چاپ ډیزاین او سټایل' : '2. Receipt Visual Style Variant'}
                 </h4>
               </div>
               <span className="text-[10px] px-2 py-0.5 bg-stone-100 text-stone-700 rounded-md font-bold">
@@ -466,7 +466,7 @@ export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
               <div className="flex items-center gap-2">
                 <Settings2 className="w-4 h-4 text-accent" />
                 <h4 className="font-bold text-xs text-ink uppercase tracking-wider">
-                  {language === 'fa' ? '۳. اجزای قابل نمایش در رسید' : language === 'ps' ? '۳. په بِل کې د ښودل کېدونکو برخو ټاکل' : '3. Receipt Display Elements'}
+                  {language === 'fa' ? '3. اجزای قابل نمایش در رسید' : language === 'ps' ? '3. په بِل کې د ښودل کېدونکو برخو ټاکل' : '3. Receipt Display Elements'}
                 </h4>
               </div>
               <span className="text-[10px] text-muted">
@@ -677,13 +677,13 @@ export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
                 <div className="text-center pb-2 border-b-2 border-stone-900">
                   {settings.receiptShowLogo !== false && (
                     <img
-                      src={settings.logoUrl || '/royal-kawsar-logo.png'}
+                      src={settings.logoUrl || '/rayan-logo.jpg'}
                       alt="Logo"
                       className="mx-auto mb-1.5 h-14 w-14 rounded-md object-contain"
                     />
                   )}
                   <h4 className="font-black text-sm font-serif tracking-tight text-stone-950 break-all leading-tight">
-                    {shopTitle || 'ROYAL_KAWSAR_BRAND_FASHION'}
+                    {shopTitle || 'Rayan Tailor Management'}
                   </h4>
                   <div className="flex justify-between items-center text-[10px] font-semibold text-stone-700 mt-1 pt-1 border-t border-dotted border-stone-300">
                     <span>تلیفون: <b className="font-mono">{settings.phone1 || '0771221559'}</b></span>
@@ -728,7 +728,7 @@ export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
                 {settings.receiptShowNotes !== false && (
                   <div className="p-1.5 bg-teal-50/80 border border-teal-300 text-[10px] text-stone-800 my-1 rounded-xs">
                     <b className="text-teal-900 block">{language === 'fa' ? 'یادداشت خیاط:' : 'Tailor Note:'}</b>
-                    <span>{language === 'fa' ? 'یخن قاق ۴ سانتی، جیب دوتایی ساده، دوخت دست‌دوز' : 'Collared neckline, dual side pockets, hand-stitched hem'}</span>
+                    <span>{language === 'fa' ? 'یخن قاق 4 سانتی، جیب دوتایی ساده، دوخت دست‌دوز' : 'Collared neckline, dual side pockets, hand-stitched hem'}</span>
                   </div>
                 )}
 
@@ -763,7 +763,7 @@ export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
                       </div>
                     )}
                     <div className="text-center">
-                      <QrCodeView value={SHOP_QR_URL} size={48} className="mx-auto" label="Royal Kawsar website QR code" />
+                      <QrCodeView value={SHOP_QR_URL} size={48} className="mx-auto" label="Shop website QR code" />
                       <span className="text-[7px] text-stone-500 block mt-0.5">simple-tailor-shop.vercel.app</span>
                     </div>
                 </div>

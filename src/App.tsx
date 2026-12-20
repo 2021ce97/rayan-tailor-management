@@ -14,12 +14,15 @@ import {
 } from './types';
 import { storageService } from './services/storage';
 import { Navbar } from './components/Navbar';
-import { Sidebar, MainNavTab, SettingsSubTab } from './components/Sidebar';
+import { ShopHome, MainNavTab, SettingsSubTab } from './components/ShopHome';
 import { LoginView } from './pages/LoginPage';
 import { PublicTrackingView } from './pages/PublicTrackingPage';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 import { getErrorMessage } from './lib/errors';
 
+import { demoActive, leaveDemo } from './services/demo';
+const Overview = lazy(() => import("./pages/OverviewPage"));
+const Delivery = lazy(() => import("./pages/DeliveryPage"));
 const Dashboard = lazy(() => import('./pages/DashboardPage').then(module => ({ default: module.Dashboard })));
 const OrderForm = lazy(() => import('./components/OrderForm').then(module => ({ default: module.OrderForm })));
 const CustomersView = lazy(() => import('./pages/CustomersPage').then(module => ({ default: module.CustomersView })));
@@ -39,6 +42,7 @@ export default function App() {
       setCurrentPath(window.location.pathname);
     };
     const handleClick = (e: MouseEvent) => {
+      if (demoActive) return;
       const target = (e.target as HTMLElement)?.closest('a');
       if (target) {
         const href = target.getAttribute('href');
@@ -57,6 +61,7 @@ export default function App() {
     };
   }, []);
 
+  if (currentPath === '/demo') return <ShopApp />;
   if (currentPath === '/login') {
     return <ShopApp />;
   }
@@ -70,9 +75,10 @@ function ShopApp() {
   const [language, setLanguage] = useState<Language>(() => storageService.getLanguage());
 
   // 2. Authentication State
-  const [currentUser, setCurrentUser] = useState<{ email: string; name: string } | null>(() => storageService.getAuthUser());
+  const [currentUser, setCurrentUser] = useState<{ email: string; name: string } | null>(() => demoActive ? { email: 'demo@example.invalid', name: 'Demo' } : storageService.getAuthUser());
 
   useEffect(() => {
+    if (demoActive) return;
     supabase.auth.getUser().then(({ data }: any) => {
       if (data?.user) {
         const u = { email: data.user.email || '', name: String(data.user.user_metadata?.name || data.user.email?.split('@')[0] || 'Admin') };
@@ -114,10 +120,9 @@ function ShopApp() {
   );
 
   // 4. Navigation & Modal State
-  const [currentTab, setCurrentTab] = useState<MainNavTab>('dashboard');
+  const [currentTab, setCurrentTab] = useState<MainNavTab>('home');
   const [globalOrderSearch, setGlobalOrderSearch] = useState('');
   const [settingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>('design');
-  const [isSidebarOpenMobile, setIsSidebarOpenMobile] = useState<boolean>(false);
   const [dbConnected, setDbConnected] = useState<boolean>(true);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [dataLoading, setDataLoading] = useState(true);
@@ -149,6 +154,9 @@ function ShopApp() {
 
   // Initial & Periodic Automatic Background Database Sync
   useEffect(() => {
+    if (!currentUser) return;
+    let active = true;
+    let loading = false;
     const showDatabaseError = (error: unknown) => {
       const message = getErrorMessage(error) || 'Unable to load data from Supabase.';
       setDbConnected(false);
@@ -156,24 +164,27 @@ function ShopApp() {
       setDataLoading(false);
     };
     const doSync = async () => {
+      if (!active || loading || document.visibilityState === 'hidden') return;
+      loading = true;
       try {
-        setDataLoading(current => databaseError ? true : current);
         await storageService.syncFromDatabase();
+        if (!active) return;
         reloadData();
         setDbConnected(true);
         setDatabaseError(null);
       } catch (error) {
-        showDatabaseError(error);
+        if (active) showDatabaseError(error);
       } finally {
-        setDataLoading(false);
+        loading = false;
+        if (active) setDataLoading(false);
       }
     };
 
     // Initial sync
     doSync();
 
-    // Auto-sync every 8 seconds so orders from other computers appear automatically in real-time
-    const syncInterval = setInterval(doSync, 8000);
+    // Reconcile writes from other devices while the shop is visible.
+    const syncInterval = setInterval(doSync, 60000);
 
     // Sync on window focus and visibility change
     const handleFocus = () => doSync();
@@ -189,12 +200,13 @@ function ShopApp() {
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
+      active = false;
       clearInterval(syncInterval);
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener('supabase-error', handleWriteError);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [databaseError]);
+  }, [currentUser?.email]);
 
   // Keyboard shortcuts (e.g. F2 for new order)
   useEffect(() => {
@@ -222,21 +234,26 @@ function ShopApp() {
     setShopSettings(storageService.getShopSettings());
   };
 
+  const refreshOrders = () => {
+    setOrders(storageService.getOrders());
+    setCustomers(storageService.getCustomers());
+  };
+
   // Product Inventory Handlers
   const handleAddProduct = async (prodData: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>) => {
     const saved = await storageService.saveProductAsync(prodData);
-    reloadData();
+    setProducts(storageService.getProducts());
     return saved;
   };
 
   const handleUpdateProduct = async (prod: Product) => {
     await storageService.saveProductAsync(prod);
-    reloadData();
+    setProducts(storageService.getProducts());
   };
 
   const handleDeleteProduct = async (productId: string) => {
     await storageService.deleteProduct(productId);
-    reloadData();
+    setProducts(storageService.getProducts());
   };
 
   const handleRecordProductSale = async (saleData: Omit<ProductSale, 'id' | 'createdAt'>) => {
@@ -268,7 +285,9 @@ function ShopApp() {
 
     const saved = await storageService.saveProductSaleAsync(saleToSave);
     setPendingSaleProduct(null);
-    reloadData();
+    setProductSales(storageService.getProductSales());
+    setProducts(storageService.getProducts());
+    setCustomers(storageService.getCustomers());
     return saved;
   };
 
@@ -279,7 +298,7 @@ function ShopApp() {
 
   const handleAddProductCategory = async (catName: string) => {
     const saved = await storageService.saveProductCategory(catName);
-    reloadData();
+    setProductCategories(storageService.getProductCategories());
     return saved;
   };
 
@@ -299,13 +318,12 @@ function ShopApp() {
   const handleLoginSuccess = (user: { email: string; name: string }) => {
     storageService.saveAuthUser(user);
     setCurrentUser(user);
-    // Immediately synchronize database on login so latest persistent records are shown
     setDataLoading(true);
-    storageService.syncFromDatabase().then(() => { reloadData(); setDatabaseError(null); }).catch(error => setDatabaseError(getErrorMessage(error))).finally(() => setDataLoading(false));
   };
 
   // Logout handler
   const handleSignOut = async () => {
+    if (demoActive) return leaveDemo();
     await supabase.auth.signOut();
     storageService.saveAuthUser(null);
     setCurrentUser(null);
@@ -334,7 +352,8 @@ function ShopApp() {
       window.setTimeout(() => setNotification(null), 8000);
       throw error;
     }
-    reloadData();
+    refreshOrders();
+    setFabrics(storageService.getFabrics());
     setEditingOrder(null);
     setPrefilledCustomer(null);
     setPrefilledFabric(null);
@@ -422,36 +441,11 @@ function ShopApp() {
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col font-sans selection:bg-teal-400/30">
       {notification && <div role="status" className={`fixed inset-x-3 top-3 sm:left-auto sm:right-4 sm:top-4 z-[100] sm:max-w-md rounded-xl border px-4 py-3 text-sm font-bold shadow-xl ${notification.type === 'success' ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-rose-300 bg-rose-50 text-rose-800'}`}>{notification.message}</div>}
-      {/* Sidebar Navigation */}
-      <Sidebar
-        currentTab={currentTab}
-        settingsSubTab={settingsSubTab}
-        language={language}
-        shopSettings={shopSettings}
-        orders={orders}
-        customers={customers}
-        fabrics={fabrics}
-        products={products}
-        salesCount={productSales.length}
-        expensesCount={expenses.length}
-        designCategoriesCount={designCategories.length}
-        isOpenOnMobile={isSidebarOpenMobile}
-        onCloseMobile={() => setIsSidebarOpenMobile(false)}
-        onSelectNav={handleSelectNav}
-        onSignOut={handleSignOut}
-        currentUser={currentUser}
-      />
-
-      {/* Main Content Layout with responsive margin for desktop sidebar */}
-      <div className={`flex flex-col min-h-screen transition-all duration-300 ${
-        isRtl ? 'lg:mr-72' : 'lg:ml-72'
-      }`}>
-        {/* Top Navbar Header */}
+      <div className="flex flex-col min-h-screen">        {/* Top Navbar Header */}
         <Navbar
           currentTab={currentTab}
           language={language}
           shopSettings={shopSettings}
-          onToggleSidebar={() => setIsSidebarOpenMobile(prev => !prev)}
           onTabChange={handleSelectNav}
           onSearchOrders={(query) => {
             setGlobalOrderSearch(query);
@@ -463,8 +457,11 @@ function ShopApp() {
         />
 
         {/* Main Content View Container */}
-        <main className="flex-1 min-w-0 w-full max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-3 sm:py-5">
+        <main className="rayan-workspace flex-1 min-w-0 w-full max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-3 sm:py-5">
           <Suspense fallback={<div className="grid min-h-[45vh] place-items-center"><div className="h-9 w-9 animate-spin rounded-full border-4 border-stone-200 border-t-teal-600" /></div>}>
+          {currentTab === 'home' && <ShopHome language={language} name={currentUser.name} onSelect={handleSelectNav} />}
+          {currentTab === 'overview' && <Overview orders={orders} sales={productSales} expenses={expenses} language={language} currency={currencySymbol}/>}
+          {currentTab === 'delivery' && <Delivery orders={orders} language={language} currency={currencySymbol} onUpdated={refreshOrders} />}
           {currentTab === 'dashboard' && (
             <Dashboard
               orders={orders}
@@ -476,7 +473,7 @@ function ShopApp() {
               onEditOrder={handleEditOrder}
               onViewReceipt={handleViewReceipt}
               onSelectCustomer={handleSelectCustomer}
-              onOrderUpdated={reloadData}
+              onOrderUpdated={() => { refreshOrders(); setProductSales(storageService.getProductSales()); }}
             />
           )}
 
@@ -505,7 +502,7 @@ function ShopApp() {
               fabrics={fabrics}
               shopSettings={shopSettings}
               language={language}
-              onFabricUpdated={reloadData}
+              onFabricUpdated={() => setFabrics(storageService.getFabrics())}
               onSelectFabricForOrder={handleNewOrderForFabric}
             />
           )}
@@ -547,7 +544,7 @@ function ShopApp() {
               productSales={productSales}
               shopSettings={shopSettings}
               language={language}
-              onExpenseUpdated={reloadData}
+              onExpenseUpdated={() => setExpenses(storageService.getExpenses())}
             />
           )}
 
@@ -574,7 +571,7 @@ function ShopApp() {
               selectedCustomerId={selectedCustomerId}
               onNewOrderForCustomer={handleNewOrderForCustomer}
               onViewReceipt={handleViewReceipt}
-              onCustomerUpdated={reloadData}
+              onCustomerUpdated={() => setCustomers(storageService.getCustomers())}
             />
           )}
 
@@ -587,9 +584,9 @@ function ShopApp() {
               activeSubTab={settingsSubTab}
               onSubTabChange={setSettingsSubTab}
               onUpdateShopSettings={setShopSettings}
-              onCategoryUpdated={reloadData}
-              onMeasurementFieldsUpdated={reloadData}
-              onSettingsUpdated={reloadData}
+              onCategoryUpdated={() => setDesignCategories(storageService.getDesignCategories())}
+              onMeasurementFieldsUpdated={() => setMeasurementFields(storageService.getMeasurementFields())}
+              onSettingsUpdated={() => setShopSettings(storageService.getShopSettings())}
               onDatabaseRestored={reloadData}
             />
           )}

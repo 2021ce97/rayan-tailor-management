@@ -1,3 +1,4 @@
+import { normalizeDigits } from '../lib/search';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { 
   Product, 
@@ -338,10 +339,10 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
     setTimeout(async () => {
       if (!quickPrintRef.current) return;
       const shopName = language === 'fa' 
-        ? (shopSettings?.shopNameFa || 'رایل کوثر برانډ فیشن')
+        ? (shopSettings?.shopNameFa || 'Rayan Tailor Management')
         : language === 'ps' 
-        ? (shopSettings?.shopNamePs || 'رایل کوثر برانډ فیشن')
-        : (shopSettings?.shopNameEn || 'ROYAL_KAWSAR_BRAND_FASHION');
+        ? (shopSettings?.shopNamePs || 'Rayan Tailor Management')
+        : (shopSettings?.shopNameEn || 'Rayan Tailor Management');
       
       await printReceiptElement(quickPrintRef.current, {
         title: `${shopName} - SL-${sale.id.slice(-6).toUpperCase()}`,
@@ -363,10 +364,10 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
   const handlePrintReceipt = async () => {
     if (!receiptPrintRef.current || !activeReceiptSale) return;
     const shopName = language === 'fa' 
-      ? (shopSettings?.shopNameFa || 'رایل کوثر برانډ فیشن')
+      ? (shopSettings?.shopNameFa || 'Rayan Tailor Management')
       : language === 'ps' 
-      ? (shopSettings?.shopNamePs || 'رایل کوثر برانډ فیشن')
-      : (shopSettings?.shopNameEn || 'ROYAL_KAWSAR_BRAND_FASHION');
+      ? (shopSettings?.shopNamePs || 'Rayan Tailor Management')
+      : (shopSettings?.shopNameEn || 'Rayan Tailor Management');
     
     await printReceiptElement(receiptPrintRef.current, {
       title: `${shopName} - SL-${activeReceiptSale.id.slice(-6).toUpperCase()}`,
@@ -406,13 +407,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
             </div>
             <span>{t.salesHistory || (language === 'fa' ? 'تاریخچه فروشات' : 'Sales History')}</span>
           </h1>
-          <p className="text-xs text-stone-600 font-medium mt-1">
-            {language === 'fa' 
-              ? 'گزارش کامل فروشات محصولات (بوت، ساعت، عطر)، محاسبه مفاد خالص و ثبت فروش جدید'
-              : language === 'ps'
-              ? 'د هټۍ د پلورنو بشپړ راپور (بوټان، ساعتونه، عطرونه)، د خالصې ګټې حساب او نوی پلور ثبتول'
-              : 'Complete sales log for retail products with cost-to-sale profit tracking and quick new sale generation'}
-          </p>
+
         </div>
 
         <div className="flex items-center gap-2.5 w-full sm:w-auto">
@@ -446,7 +441,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
               {t.totalSalesRevenue || (language === 'fa' ? 'مجموع عواید فروش' : 'Sales Revenue')}
             </span>
             <span className="text-xl sm:text-2xl font-black text-ink font-mono mt-1 block">
-              {analytics.totalRevenue.toLocaleString()}{' '}
+              {analytics.totalRevenue.toLocaleString('en-US')}{' '}
               <span className="text-xs font-normal text-stone-500">{currencySymbol}</span>
             </span>
           </div>
@@ -462,7 +457,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
               {t.totalSalesProfit || (language === 'fa' ? 'مجموع مفاد خالص' : 'Net Sales Profit')}
             </span>
             <span className="text-xl sm:text-2xl font-black text-emerald-600 font-mono mt-1 block">
-              +{analytics.totalProfit.toLocaleString()}{' '}
+              +{analytics.totalProfit.toLocaleString('en-US')}{' '}
               <span className="text-xs font-normal text-emerald-700">{currencySymbol}</span>
             </span>
             <span className="text-[10px] text-emerald-700 font-bold block mt-0.5">
@@ -553,7 +548,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                 dateFilter === '7days' ? 'bg-surface text-ink shadow-xs' : 'text-stone-600 hover:text-stone-900'
               }`}
             >
-              {language === 'fa' ? '۷ روز اخیر' : 'Last 7 Days'}
+              {language === 'fa' ? '7 روز اخیر' : 'Last 7 Days'}
             </button>
             <button
               onClick={() => setDateFilter('month')}
@@ -637,7 +632,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
             {filteredSales.map(sale => {
               const saleDateObj = new Date(sale.saleDate);
               const formattedDate = !isNaN(saleDateObj.getTime())
-                ? saleDateObj.toLocaleDateString(language === 'fa' ? 'fa-AF' : language === 'ps' ? 'ps-AF' : 'en-US', {
+                ? saleDateObj.toLocaleDateString(language === 'fa' ? 'fa-AF-u-nu-latn' : language === 'ps' ? 'ps-AF-u-nu-latn' : 'en-US', {
                     year: 'numeric',
                     month: 'short',
                     day: 'numeric'
@@ -645,7 +640,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                 : sale.saleDate;
 
               const formattedTime = !isNaN(saleDateObj.getTime())
-                ? saleDateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                ? saleDateObj.toLocaleTimeString(undefined, { numberingSystem: 'latn', hour: '2-digit', minute: '2-digit' })
                 : '';
 
               const isProfitable = (Number(sale.profit) || 0) >= 0;
@@ -701,7 +696,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                         {sale.customerPhone && (
                           <span className="text-[11px] text-stone-500 font-mono flex items-center gap-1 mt-0.5">
                             <Phone className="w-3 h-3 text-stone-400" />
-                            <span>{sale.customerPhone}</span>
+                            <span>{normalizeDigits(sale.customerPhone)}</span>
                           </span>
                         )}
                       </div>
@@ -726,10 +721,10 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                       <span className="text-[10px] text-stone-400 block lg:hidden">{t.totalAmount || 'Total'}:</span>
                       <div>
                         <span className="font-mono font-black text-sm text-ink">
-                          {Number(sale.totalAmount).toLocaleString()} <span className="text-[10px] font-normal text-stone-500">{currencySymbol}</span>
+                          {Number(sale.totalAmount).toLocaleString('en-US')} <span className="text-[10px] font-normal text-stone-500">{currencySymbol}</span>
                         </span>
                         <div className="text-[10px] text-stone-500 font-mono mt-0.5">
-                          @ {Number(sale.sellingPrice).toLocaleString()} {currencySymbol}
+                          @ {Number(sale.sellingPrice).toLocaleString('en-US')} {currencySymbol}
                         </div>
                       </div>
                     </div>
@@ -741,7 +736,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                       <span className={`inline-block font-mono font-bold text-xs px-2 py-0.5 rounded-full ${
                         isProfitable ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
                       }`}>
-                        {isProfitable ? '+' : ''}{Number(sale.profit).toLocaleString()} {currencySymbol}
+                        {isProfitable ? '+' : ''}{Number(sale.profit).toLocaleString('en-US')} {currencySymbol}
                       </span>
                       <span className="text-[10px] text-stone-400 block mt-0.5">
                         {language === 'fa' ? 'مفاد خالص' : 'Net Profit'}
@@ -859,7 +854,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                   <div>
                     <span className="text-stone-500 block">{t.purchasePrice || 'Purchase Cost'} (قیمت خرید):</span>
                     <span className="font-mono font-bold text-stone-900 text-sm">
-                      {Number(selectedProduct.purchasePrice).toLocaleString()} {currencySymbol}
+                      {Number(selectedProduct.purchasePrice).toLocaleString('en-US')} {currencySymbol}
                     </span>
                   </div>
                   <div className="text-end">
@@ -925,7 +920,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                   <div className="flex items-center justify-between">
                     <span className="text-stone-600">{t.totalAmount || 'Total Amount'}:</span>
                     <span className="font-mono font-black text-sm text-ink">
-                      {((Number(quantity) || 1) * (Number(sellingPrice) || 0)).toLocaleString()} {currencySymbol}
+                      {((Number(quantity) || 1) * (Number(sellingPrice) || 0)).toLocaleString('en-US')} {currencySymbol}
                     </span>
                   </div>
                   <div className="flex items-center justify-between pt-1 border-t border-emerald-200/60">
@@ -933,7 +928,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                     <span className={`font-mono font-black text-sm ${
                       (Number(sellingPrice) - selectedProduct.purchasePrice) >= 0 ? 'text-emerald-700' : 'text-rose-600'
                     }`}>
-                      {(((Number(sellingPrice) || 0) - (Number(selectedProduct.purchasePrice) || 0)) * (Number(quantity) || 1)).toLocaleString()} {currencySymbol}
+                      {(((Number(sellingPrice) || 0) - (Number(selectedProduct.purchasePrice) || 0)) * (Number(quantity) || 1)).toLocaleString('en-US')} {currencySymbol}
                     </span>
                   </div>
                 </div>
@@ -962,7 +957,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                   </label>
                   <div className="px-3.5 py-2 bg-surface border border-stone-200 rounded-lg text-xs font-mono font-bold text-rose-600 flex items-center justify-between">
                     <span>
-                      {Math.max(0, ((Number(quantity) || 1) * (Number(sellingPrice) || 0)) - (Number(paidAmount) || 0)).toLocaleString()} {currencySymbol}
+                      {Math.max(0, ((Number(quantity) || 1) * (Number(sellingPrice) || 0)) - (Number(paidAmount) || 0)).toLocaleString('en-US')} {currencySymbol}
                     </span>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full ${
                       ((Number(quantity) || 1) * (Number(sellingPrice) || 0)) - (Number(paidAmount) || 0) === 0
@@ -1111,17 +1106,17 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
               <div className="text-center pb-2 border-b-2 border-stone-950">
                 {shopSettings?.receiptShowLogo !== false && (
                   <img
-                    src={shopSettings?.logoUrl || '/royal-kawsar-logo.png'}
+                    src={shopSettings?.logoUrl || '/rayan-logo.jpg'}
                     alt="Shop Logo"
                     className="mx-auto h-12 w-12 object-contain mb-1"
                   />
                 )}
                 <h2 className="font-black text-sm text-stone-950 font-serif leading-tight break-all">
                   {language === 'fa' 
-                    ? (shopSettings?.shopNameFa || 'رایل کوثر برانډ فیشن')
+                    ? (shopSettings?.shopNameFa || 'Rayan Tailor Management')
                     : language === 'ps' 
-                    ? (shopSettings?.shopNamePs || 'رایل کوثر برانډ فیشن')
-                    : (shopSettings?.shopNameEn || 'ROYAL_KAWSAR_BRAND_FASHION')}
+                    ? (shopSettings?.shopNamePs || 'Rayan Tailor Management')
+                    : (shopSettings?.shopNameEn || 'Rayan Tailor Management')}
                 </h2>
                 <p className="text-[10px] text-stone-600 mt-0.5">
                   {language === 'fa' 
@@ -1148,7 +1143,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                   </div>
                   <div className="w-1/2 p-1.5 flex items-center justify-between">
                     <span className="text-stone-600 text-[10px]">{language === 'fa' ? 'تاریخ:' : 'Date:'}</span>
-                    <span className="font-mono text-stone-950 text-[10px]">{new Date(activeReceiptSale.saleDate).toLocaleDateString()}</span>
+                    <span className="font-mono text-stone-950 text-[10px]">{new Date(activeReceiptSale.saleDate).toLocaleDateString(undefined, { numberingSystem: 'latn' })}</span>
                   </div>
                 </div>
                 {activeReceiptSale.customerName && (
@@ -1174,14 +1169,14 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                       <td className="p-1.5 text-start font-bold text-stone-950 border-r border-stone-950 align-top">
                         <div className="leading-tight">{activeReceiptSale.productName}</div>
                         <div className="text-[9px] text-stone-500 font-normal mt-0.5 font-mono">
-                          @{Number(activeReceiptSale.sellingPrice).toLocaleString()} {currencySymbol}
+                          @{Number(activeReceiptSale.sellingPrice).toLocaleString('en-US')} {currencySymbol}
                         </div>
                       </td>
                       <td className="p-1.5 text-center font-mono font-black text-stone-950 border-r border-stone-950 align-top">
                         {activeReceiptSale.quantity}
                       </td>
                       <td className="p-1.5 text-end font-mono font-black text-stone-950 align-top text-xs whitespace-nowrap">
-                        {Number(activeReceiptSale.totalAmount).toLocaleString()} {currencySymbol}
+                        {Number(activeReceiptSale.totalAmount).toLocaleString('en-US')} {currencySymbol}
                       </td>
                     </tr>
                     {activeReceiptSale.notes && (
@@ -1204,14 +1199,14 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                   </div>
                   <div className="w-1/2 p-1.5 flex items-center justify-between bg-stone-100">
                     <span className="text-[10px] text-stone-950 font-black uppercase">{language === 'fa' ? 'مجموع کل:' : 'TOTAL:'}</span>
-                    <span className="font-mono font-black text-sm text-stone-950 whitespace-nowrap">{Number(activeReceiptSale.totalAmount).toLocaleString()} {currencySymbol}</span>
+                    <span className="font-mono font-black text-sm text-stone-950 whitespace-nowrap">{Number(activeReceiptSale.totalAmount).toLocaleString('en-US')} {currencySymbol}</span>
                   </div>
                 </div>
               </div>
 
               {/* Footer */}
               <div className="text-center text-[10px] text-stone-600 pt-2 border-t border-dashed border-stone-400">
-                <p>{shopSettings?.receiptFooterFa || 'تشکر از انتخاب و خرید شما! اجناس تا ۳ روز قابل تعویض می‌باشد.'}</p>
+                <p>{shopSettings?.receiptFooterFa || 'تشکر از انتخاب و خرید شما! اجناس تا 3 روز قابل تعویض می‌باشد.'}</p>
                 <a href="https://rayan-tech-solution.tech" target="_blank" rel="noreferrer" className="mt-1 inline-block text-[8px] text-stone-400 underline">
                   Developed by: Rayan Tech solution
                 </a>
@@ -1264,17 +1259,17 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
             <div className="text-center pb-2 border-b-2 border-stone-950">
               {shopSettings?.receiptShowLogo !== false && (
                 <img
-                  src={shopSettings?.logoUrl || '/royal-kawsar-logo.png'}
+                  src={shopSettings?.logoUrl || '/rayan-logo.jpg'}
                   alt="Shop Logo"
                   className="mx-auto h-12 w-12 object-contain mb-1"
                 />
               )}
               <h2 className="font-black text-sm text-stone-950 font-serif leading-tight break-all">
                 {language === 'fa' 
-                  ? (shopSettings?.shopNameFa || 'رایل کوثر برانډ فیشن')
+                  ? (shopSettings?.shopNameFa || 'Rayan Tailor Management')
                   : language === 'ps' 
-                  ? (shopSettings?.shopNamePs || 'رایل کوثر برانډ فیشن')
-                  : (shopSettings?.shopNameEn || 'ROYAL_KAWSAR_BRAND_FASHION')}
+                  ? (shopSettings?.shopNamePs || 'Rayan Tailor Management')
+                  : (shopSettings?.shopNameEn || 'Rayan Tailor Management')}
               </h2>
               <p className="text-[10px] text-stone-600 mt-0.5">
                 {language === 'fa' 
@@ -1301,7 +1296,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                 </div>
                 <div className="w-1/2 p-1.5 flex items-center justify-between">
                   <span className="text-stone-600 text-[10px]">{language === 'fa' ? 'تاریخ:' : 'Date:'}</span>
-                  <span className="font-mono text-stone-950 text-[10px]">{new Date(quickPrintSale.saleDate).toLocaleDateString()}</span>
+                  <span className="font-mono text-stone-950 text-[10px]">{new Date(quickPrintSale.saleDate).toLocaleDateString(undefined, { numberingSystem: 'latn' })}</span>
                 </div>
               </div>
               {quickPrintSale.customerName && (
@@ -1327,14 +1322,14 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                     <td className="p-1.5 text-start font-bold text-stone-950 border-r border-stone-950 align-top">
                       <div className="leading-tight">{quickPrintSale.productName}</div>
                       <div className="text-[9px] text-stone-500 font-normal mt-0.5 font-mono">
-                        @{Number(quickPrintSale.sellingPrice).toLocaleString()} {currencySymbol}
+                        @{Number(quickPrintSale.sellingPrice).toLocaleString('en-US')} {currencySymbol}
                       </div>
                     </td>
                     <td className="p-1.5 text-center font-mono font-black text-stone-950 border-r border-stone-950 align-top">
                       {quickPrintSale.quantity}
                     </td>
                     <td className="p-1.5 text-end font-mono font-black text-stone-950 align-top text-xs whitespace-nowrap">
-                      {Number(quickPrintSale.totalAmount).toLocaleString()} {currencySymbol}
+                      {Number(quickPrintSale.totalAmount).toLocaleString('en-US')} {currencySymbol}
                     </td>
                   </tr>
                   {quickPrintSale.notes && (
@@ -1357,14 +1352,14 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                 </div>
                 <div className="w-1/2 p-1.5 flex items-center justify-between bg-stone-100">
                   <span className="text-[10px] text-stone-950 font-black uppercase">{language === 'fa' ? 'مجموع کل:' : 'TOTAL:'}</span>
-                  <span className="font-mono font-black text-sm text-stone-950 whitespace-nowrap">{Number(quickPrintSale.totalAmount).toLocaleString()} {currencySymbol}</span>
+                  <span className="font-mono font-black text-sm text-stone-950 whitespace-nowrap">{Number(quickPrintSale.totalAmount).toLocaleString('en-US')} {currencySymbol}</span>
                 </div>
               </div>
             </div>
 
             {/* Footer */}
             <div className="text-center text-[10px] text-stone-600 pt-2 border-t border-dashed border-stone-400">
-              <p>{shopSettings?.receiptFooterFa || 'تشکر از انتخاب و خرید شما! اجناس تا ۳ روز قابل تعویض می‌باشد.'}</p>
+              <p>{shopSettings?.receiptFooterFa || 'تشکر از انتخاب و خرید شما! اجناس تا 3 روز قابل تعویض می‌باشد.'}</p>
               <a href="https://rayan-tech-solution.tech" target="_blank" rel="noreferrer" className="mt-1 inline-block text-[8px] text-stone-400 underline">
                 Developed by: Rayan Tech solution
               </a>

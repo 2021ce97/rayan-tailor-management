@@ -651,7 +651,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Royal_Kawsar_Brand_Fashion_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `Rayan_Tailor_Management_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showNotification(language === 'fa' ? 'فایل پشتیبان با موفقیت دانلود شد' : 'Backup downloaded successfully');
@@ -686,13 +686,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
               {t.designAndSettings}
             </h1>
           </div>
-          <p className="text-xs text-muted mt-0.5">
-            {language === 'fa' 
-              ? 'مدیریت انواع لباس‌ها، فیلدهای اندازه و طرح‌های خیاطی به تفکیک هر لباس' 
-              : language === 'ps' 
-              ? 'د جامو د ډولونو، اندازو او د خیاطۍ ډیزاینونو تنظیمول' 
-              : 'Configure garment categories, measurements, design options and shop profile'}
-          </p>
+
         </div>
 
         {/* Notification Toast */}
@@ -1263,19 +1257,19 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
 
       {/* ================= TAB 3: DESIGN TEMPLATES ================= */}
       {activeTab === 'design' && (
-        <div className="settings-section tone-violet space-y-6">
+        <div className="design-library space-y-4">
           {/* Garment Selection Bar - Select garment to see only its design categories */}
-          <div className="bg-surface p-4 rounded-2xl border border-stone-200 shadow-xs space-y-2">
+          <div className="design-toolbar space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-stone-800">
-                <Sparkles className="w-4 h-4 text-teal-600" />
-                <span>{language === 'fa' ? 'انتخاب نوع لباس جهت تنظیم طرح‌ها و دیزاین:' : language === 'ps' ? 'د ډیزاینونو د تنظیم لپاره کالي وټاکئ:' : 'Select Garment to Configure Designs:'}</span>
+              <div className="flex items-center gap-2 text-lg font-bold text-white">
+                <Sparkles className="w-5 h-5 text-cyan-200" />
+                <span>{language === 'fa' ? 'انتخاب نوع لباس جهت تنظیم طرح‌ها و دیزاین:' : language === 'ps' ? 'د ډیزاینونو د تنظیم لپاره کالي وټاکئ:' : 'Garment designs'}</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-bold text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-lg">
                   {filteredDesignCategories.length} {language === 'fa' ? 'دسته دیزاین برای این لباس' : language === 'ps' ? 'ډیزاینونه د دې کالي لپاره' : 'design categories for this garment'}
                 </span>
-                <button type="button" onClick={() => setShowAddDesignCategory(value => !value)} className="inline-flex items-center gap-1 rounded-lg bg-stone-950 px-3 py-1.5 text-[11px] font-bold text-teal-300 cursor-pointer">
+                <button type="button" onClick={() => setShowAddDesignCategory(value => !value)} className="inline-flex items-center gap-1 rounded-lg bg-white px-3 py-2 text-xs font-bold text-indigo-950 cursor-pointer">
                   {showAddDesignCategory ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
                   {showAddDesignCategory ? t.cancel : t.addCategory}
                 </button>
@@ -1296,8 +1290,8 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
                     }}
                     className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
                       isSelected
-                        ? 'bg-teal-600 text-white shadow-xs ring-2 ring-teal-400'
-                        : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border border-stone-200'
+                        ? 'bg-cyan-200 text-indigo-950 ring-2 ring-cyan-200'
+                        : 'bg-indigo-950 text-white hover:bg-indigo-800 border border-indigo-400'
                     }`}
                   >
                     <span>{name}</span>
@@ -1317,7 +1311,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
             <h3 className="font-bold text-sm text-ink flex items-center gap-2">
               <span className="w-1 h-3.5 bg-accent rounded-full inline-block" />
               <Plus className="w-4 h-4 text-accent" />
-              <span>{t.addCategory} (e.g. Collar Type / Collar / یخن، Pocket Flap, Cuff...)</span>
+              <span>{t.addCategory}</span>
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -1386,7 +1380,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
           </div>}
 
           {/* Existing Categories & Options List */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="design-category-grid">
             {filteredDesignCategories.map((category, categoryIndex) => {
               const catTitle = language === 'ps' 
                 ? category.titlePs 
@@ -1398,11 +1392,15 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
               const garmentName = getGarmentName(category.garmentCategory || 'all');
 
               return (
-                <div 
-                  key={category.id}
-                  className="bg-surface rounded-2xl border border-line shadow-xs p-5 space-y-3"
-                >
-                  {/* Category Header or Edit Form */}
+                <details key={category.id} name="design-category" className="design-category">
+                  <summary>
+                    <span className="design-symbol"><Scissors size={21} /></span>
+                    <span className="min-w-0 flex-1"><strong>{catTitle}</strong>
+                      <small>{category.options.length} {language === 'fa' ? 'گزینه' : language === 'ps' ? 'غوراوي' : 'options'}</small>
+                    </span>
+                    <span aria-hidden="true" className="design-toggle">+</span>
+                  </summary>
+                  <div className="design-editor space-y-3">{/* Category Header or Edit Form */}
                   {isEditingThisCategory ? (
                     <div className="p-3 bg-surface-muted rounded-xl border border-accent/50 space-y-2.5">
                       <div className="text-xs font-bold text-ink flex items-center justify-between">
@@ -1678,7 +1676,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
                       </button>
                     </div>
                   )}
-                </div>
+                </div></details>
               );
             })}
           </div>
@@ -1912,7 +1910,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
                     : 'border-line bg-surface/60 text-muted'
                 }`}
               >
-                <div className="font-bold">{language === 'fa' ? 'حرارتی ۸۰ میلی‌متر (POS)' : 'Thermal 80mm POS'}</div>
+                <div className="font-bold">{language === 'fa' ? 'حرارتی 80 میلی‌متر (POS)' : 'Thermal 80mm POS'}</div>
                 <div className="text-[10px] text-stone-500 font-normal">رول استاندارد دکان</div>
               </button>
 
@@ -1925,7 +1923,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
                     : 'border-line bg-surface/60 text-muted'
                 }`}
               >
-                <div className="font-bold">{language === 'fa' ? 'حرارتی ۵۸ میلی‌متر (کوچک)' : 'Thermal 58mm Mini'}</div>
+                <div className="font-bold">{language === 'fa' ? 'حرارتی 58 میلی‌متر (کوچک)' : 'Thermal 58mm Mini'}</div>
                 <div className="text-[10px] text-stone-500 font-normal">پرینتر جیبی / بلوتوث</div>
               </button>
 

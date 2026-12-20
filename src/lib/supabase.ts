@@ -44,7 +44,7 @@ export function toDatabaseRow(table: string, row: any): any {
       fabric_color: row.fabricColor || null, fabric_meters: row.fabricMeters ?? 0,
       is_customer_fabric: row.isCustomerFabric ?? false, measurements: row.measurements || {},
       design_selections: row.designSelections || {}, special_instructions: row.specialInstructions || null,
-      cabinet_slot: row.cabinetSlot || null, items: row.items || [], total_amount: row.totalAmount ?? 0,
+      material_cost: row.materialCost, labor_cost: row.laborCost, cabinet_slot: row.cabinetSlot || null, items: row.items || [], total_amount: row.totalAmount ?? 0,
       paid_amount: row.paidAmount ?? 0, balance_amount: row.balanceAmount ?? 0,
       payment_status: row.paymentStatus || 'unpaid', status: row.status || 'pending',
       order_date: row.orderDate || null, delivery_date: row.deliveryDate || null,

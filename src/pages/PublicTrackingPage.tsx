@@ -24,13 +24,13 @@ const statusMeta = {
 };
 
 const currentBrandSettings = {
-  shopNameEn: 'ROYAL_KAWSAR_BRAND_FASHION',
-  shopNameFa: 'رایل کوثر برانډ فیشن',
-  shopNamePs: 'رایل کوثر برانډ فیشن',
+  shopNameEn: 'Rayan Tailor Management',
+  shopNameFa: 'Rayan Tailor Management',
+  shopNamePs: 'Rayan Tailor Management',
   phone1: '0771221559',
   phone2: '',
   whatsapp: '0771221559',
-  logoUrl: '/royal-kawsar-logo.png',
+  logoUrl: '/rayan-logo.jpg',
 };
 
 export const PublicTrackingView: React.FC = () => {
@@ -103,13 +103,13 @@ export const PublicTrackingView: React.FC = () => {
 
   const copy = {
     en: { staff: 'Staff login', title: 'Find your order.', description: 'Search your orders by Order ID or contact number to see the latest production status.', label: 'Order ID or contact number', placeholder: 'e.g. 0001 or 0771221559', button: 'Find order', checking: 'Searching...', clothId: 'Order ID', garment: 'Garment', quantity: 'Quantity', collection: 'Expected collection', notFound: 'No order was found for this Order ID or contact.', toBeConfirmed: 'To be confirmed', developed: 'Developed by: Rayan Tech solution', statuses: { pending: ['Received', 'Your order is registered and waiting to enter production.'], in_progress: ['In production', 'Your cloth is being cut or stitched by our team.'], ready: ['Ready for collection', 'Your cloth is ready. Please bring your order slip when collecting it.'], delivered: ['Collected', 'This order has been collected from the shop.'] } },
-    fa: { staff: 'ورود کارمندان', title: 'سفارش خود را پیدا کنید.', description: 'برای دیدن آخرین وضعیت، سفارش‌های خود را با شماره سفارش یا شماره تماس جستجو کنید.', label: 'شماره سفارش یا تماس', placeholder: 'مثلاً ۰۰۰۱ یا ۰۷۷۲۵۵۹۸۸۱', button: 'پیدا کردن سفارش', checking: 'در حال جستجو...', clothId: 'شماره سفارش', garment: 'نوع لباس', quantity: 'تعداد', collection: 'تاریخ تسلیمی', notFound: 'برای این شماره سفارش یا تماس سفارشی یافت نشد.', toBeConfirmed: 'تعیین نشده', developed: 'ساخته شده توسط: Rayan Tech solution', statuses: { pending: ['دریافت شد', 'سفارش شما ثبت شده و در انتظار شروع کار است.'], in_progress: ['در حال آماده‌سازی', 'لباس شما توسط تیم ما برش یا دوخته می‌شود.'], ready: ['آماده تحویل', 'لباس شما آماده است. هنگام دریافت، بل سفارش را همراه داشته باشید.'], delivered: ['تحویل شد', 'این سفارش از فروشگاه تحویل گرفته شده است.'] } },
-    ps: { staff: 'د کارکوونکو ننوتل', title: 'خپل فرمایش پیدا کړئ.', description: 'د وروستي حالت لپاره خپل فرمایشونه د فرمایش شمېرې یا اړیکې شمېرې له لارې ولټوئ.', label: 'د فرمایش شمېره یا اړیکه', placeholder: 'لکه ۰۰۰۱ یا ۰۷۷۲۵۵۹۸۸۱', button: 'فرمایش پیدا کړئ', checking: 'لټون کېږي...', clothId: 'د فرمایش شمېره', garment: 'د جامو ډول', quantity: 'تعداد', collection: 'د اخیستلو نېټه', notFound: 'د دې فرمایش یا اړیکې شمېرې لپاره فرمایش ونه موندل شو.', toBeConfirmed: 'لا نه ده ټاکل شوې', developed: 'جوړونکی: Rayan Tech solution', statuses: { pending: ['ترلاسه شو', 'ستاسو فرمایش ثبت شوی او د تولید پیل ته منتظر دی.'], in_progress: ['د تولید په حال کې', 'ستاسو کالي زموږ د ډلې له خوا پرې کېږي یا ګنډل کېږي.'], ready: ['د اخیستلو لپاره چمتو', 'ستاسو کالي چمتو دي. د اخیستلو پر مهال د فرمایش بِل راوړئ.'], delivered: ['تحویل شو', 'دا فرمایش له هټۍ څخه اخیستل شوی دی.'] } },
+    fa: { staff: 'ورود کارمندان', title: 'سفارش خود را پیدا کنید.', description: 'برای دیدن آخرین وضعیت، سفارش‌های خود را با شماره سفارش یا شماره تماس جستجو کنید.', label: 'شماره سفارش یا تماس', placeholder: 'مثلاً 0001 یا 0772559881', button: 'پیدا کردن سفارش', checking: 'در حال جستجو...', clothId: 'شماره سفارش', garment: 'نوع لباس', quantity: 'تعداد', collection: 'تاریخ تسلیمی', notFound: 'برای این شماره سفارش یا تماس سفارشی یافت نشد.', toBeConfirmed: 'تعیین نشده', developed: 'ساخته شده توسط: Rayan Tech solution', statuses: { pending: ['دریافت شد', 'سفارش شما ثبت شده و در انتظار شروع کار است.'], in_progress: ['در حال آماده‌سازی', 'لباس شما توسط تیم ما برش یا دوخته می‌شود.'], ready: ['آماده تحویل', 'لباس شما آماده است. هنگام دریافت، بل سفارش را همراه داشته باشید.'], delivered: ['تحویل شد', 'این سفارش از فروشگاه تحویل گرفته شده است.'] } },
+    ps: { staff: 'د کارکوونکو ننوتل', title: 'خپل فرمایش پیدا کړئ.', description: 'د وروستي حالت لپاره خپل فرمایشونه د فرمایش شمېرې یا اړیکې شمېرې له لارې ولټوئ.', label: 'د فرمایش شمېره یا اړیکه', placeholder: 'لکه 0001 یا 0772559881', button: 'فرمایش پیدا کړئ', checking: 'لټون کېږي...', clothId: 'د فرمایش شمېره', garment: 'د جامو ډول', quantity: 'تعداد', collection: 'د اخیستلو نېټه', notFound: 'د دې فرمایش یا اړیکې شمېرې لپاره فرمایش ونه موندل شو.', toBeConfirmed: 'لا نه ده ټاکل شوې', developed: 'جوړونکی: Rayan Tech solution', statuses: { pending: ['ترلاسه شو', 'ستاسو فرمایش ثبت شوی او د تولید پیل ته منتظر دی.'], in_progress: ['د تولید په حال کې', 'ستاسو کالي زموږ د ډلې له خوا پرې کېږي یا ګنډل کېږي.'], ready: ['د اخیستلو لپاره چمتو', 'ستاسو کالي چمتو دي. د اخیستلو پر مهال د فرمایش بِل راوړئ.'], delivered: ['تحویل شو', 'دا فرمایش له هټۍ څخه اخیستل شوی دی.'] } },
   }[language];
   const isRtl = language !== 'en';
 
   return (
-    <div dir={isRtl ? 'rtl' : 'ltr'} className="min-h-screen bg-canvas text-[#1c2421] px-2.5 sm:px-4 py-3 sm:py-10">
+    <div lang={language} dir={isRtl ? 'rtl' : 'ltr'} className="rayan-tracking min-h-screen bg-canvas text-[#1c2421] px-2.5 sm:px-4 py-3 sm:py-10">
       <main className="mx-auto max-w-2xl">
         <div className="flex items-center justify-end gap-4">
           <div className="flex items-center gap-1 rounded-xl border border-stone-200 bg-surface p-1 text-xs font-bold">
@@ -117,17 +117,17 @@ export const PublicTrackingView: React.FC = () => {
           </div>
         </div>
 
-        <section className="mt-8 overflow-hidden rounded-[2rem] border border-stone-200 bg-surface shadow-xl shadow-stone-900/5">
-          <div className="bg-accent px-4 py-7 text-white sm:px-10 sm:py-10">
+        <section className="mt-3 overflow-hidden rounded-2xl border border-stone-200 bg-surface shadow-xl shadow-stone-900/5">
+          <div className="tracking-mast text-white">
               <div className="flex items-center gap-3 text-accent-soft">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-black"><img src={shopSettings.logoUrl || '/royal-kawsar-logo.png'} alt="Royal Kawsar Brand Fashion" className="h-full w-full object-contain" /></div>
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-black"><img src={shopSettings.logoUrl || '/rayan-logo.jpg'} alt="Rayan Tailor Management" className="h-full w-full object-contain" /></div>
               <span className="min-w-0 break-all text-xs font-bold uppercase tracking-[0.12em] sm:tracking-[0.2em]">{language === 'ps' ? shopSettings.shopNamePs : language === 'fa' ? shopSettings.shopNameFa : shopSettings.shopNameEn}</span>
             </div>
-            <h1 className="mt-6 sm:mt-8 max-w-lg text-2xl min-[400px]:text-3xl font-black tracking-tight sm:text-5xl">{copy.title}</h1>
-            <p className="mt-4 max-w-lg text-sm leading-6 text-teal-50">{copy.description}</p>
+            <h1 className="mt-3 max-w-lg text-2xl min-[400px]:text-3xl font-black tracking-tight sm:text-3xl">{copy.title}</h1>
+
           </div>
 
-          <div className="p-4 sm:p-10">
+          <div className="p-3 sm:p-5">
             <form onSubmit={handleSearch} className="space-y-3">
               <label htmlFor="order-lookup" className="text-xs font-bold uppercase tracking-wider text-stone-500">{copy.label}</label>
               <div className="flex flex-col gap-3 sm:flex-row">
@@ -151,7 +151,7 @@ export const PublicTrackingView: React.FC = () => {
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wider text-stone-500">{copy.clothId}</p>
-                    <p className="mt-1 font-mono text-2xl font-black">{order.orderNumber}</p>
+                    <p className="mt-1 font-mono text-2xl font-black">{normalizeDigits(order.orderNumber)}</p>
                   </div>
                   <div className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-black ${meta.color}`}><StatusIcon className="h-4 w-4" /> {statusText[0]}</div>
                 </div>
@@ -169,7 +169,7 @@ export const PublicTrackingView: React.FC = () => {
           </div>
         </section>
 
-        <footer className="py-6 text-center text-xs text-stone-500">{language === 'ps' ? shopSettings.addressPs : language === 'fa' ? shopSettings.addressFa : shopSettings.addressEn}<br />{shopSettings.phone1}{shopSettings.phone2 ? ` · ${shopSettings.phone2}` : ''}<br /><a href="https://rayan-tech-solution.tech" target="_blank" rel="noreferrer" className="underline">{copy.developed}</a></footer>
+        <footer className="py-6 text-center text-xs text-stone-500">{language === 'ps' ? shopSettings.addressPs : language === 'fa' ? shopSettings.addressFa : shopSettings.addressEn}<br />{normalizeDigits(shopSettings.phone1)}{shopSettings.phone2 ? ` · ${shopSettings.phone2}` : ''}<br /><a href="https://rayan-tech-solution.tech" target="_blank" rel="noreferrer" className="underline">{copy.developed}</a></footer>
       </main>
       <a href="/login" className="fixed bottom-4 left-4 z-10 rounded-xl border border-stone-300 bg-surface px-4 py-3 text-sm font-bold text-stone-700 shadow-lg shadow-stone-900/10 transition hover:border-accent hover:bg-accent hover:text-white">{copy.staff}</a>
     </div>
