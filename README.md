@@ -9,7 +9,7 @@ A tailored shop-management system for orders, customer measurements, fabric and 
 - `src/services` — shop data operations, printing, and legacy-data migration
 - `src/lib` — Supabase client and shared helpers
 - `src/translations` — English, Dari, and Pashto copy
-- `supabase/migrations` — database schema and security changes
+- `supabase/migrations` — database schema and security changes.........
 
 ## Local setup
 
