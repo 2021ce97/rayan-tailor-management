@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Language, ShopSettings } from '../types';
 import { translations } from '../translations/i18n';
 import { 
-  LayoutGrid, LogOut,
+  LayoutGrid, LogOut, PlusCircle, ClipboardList, Users,
   Globe, 
   ChevronDown,
   Check,
@@ -23,6 +23,7 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({
   language,
+  currentTab,
   shopSettings,
   onTabChange,
   onLanguageChange,
@@ -55,7 +56,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     language === 'fa' ? 'دری' : language === 'ps' ? 'پښتو' : 'English';
 
   return (
-    <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-md text-stone-900 border-b border-stone-200 shadow-xs no-print">
+    <><header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-md text-stone-900 border-b border-stone-200 shadow-xs no-print">
       <div className="w-full px-4 sm:px-6">
         <div className="flex items-center justify-between h-14 sm:h-16 gap-2 sm:gap-3 min-w-0">
           {/* Left / Start: Sidebar Toggle & Brand */}
@@ -176,5 +177,8 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
     </header>
+    <nav className="phone-nav no-print" aria-label={t.menu}>{([
+      ['home',t.menu,LayoutGrid],['new_order',t.newOrder,PlusCircle],['dashboard',t.dashboard,ClipboardList],['customers',t.customers,Users]
+    ] as const).map(([tab,label,Icon])=><button type="button" key={tab} aria-current={currentTab===tab ? "page" : undefined} onClick={()=>{if(currentTab!==tab)onTabChange(tab)}}><Icon size={18}/><span>{label}</span></button>)}</nav></>
   );
 };

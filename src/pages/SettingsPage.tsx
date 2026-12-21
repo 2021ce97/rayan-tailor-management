@@ -1742,7 +1742,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
                 type="text"
                 value={shop.phone1}
                 onChange={e => setShop({ ...shop, phone1: e.target.value })}
-                placeholder="0771221559"
+                placeholder=""
                 className="w-full px-3 py-2 bg-surface-muted border border-line rounded-xl text-xs font-mono font-bold"
               />
             </div>
@@ -1766,7 +1766,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
                 type="text"
                 value={shop.whatsapp}
                 onChange={e => setShop({ ...shop, whatsapp: e.target.value })}
-                placeholder="0771221559"
+                placeholder=""
                 className="w-full px-3 py-2 bg-surface-muted border border-line rounded-xl text-xs font-mono font-bold"
               />
             </div>

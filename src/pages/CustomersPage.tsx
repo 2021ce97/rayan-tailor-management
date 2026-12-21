@@ -922,7 +922,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                     type="text"
                     value={editingCustomer.whatsapp || ''}
                     onChange={e => setEditingCustomer({ ...editingCustomer, whatsapp: e.target.value })}
-                    placeholder="0771221559..."
+                    placeholder="..."
                     className="w-full px-3 py-2.5 bg-surface-muted border border-line rounded-xl text-xs font-mono focus:outline-hidden focus:border-accent"
                   />
                 </div>

@@ -43,7 +43,6 @@ import {
 } from 'lucide-react';
 
 interface OrderFormProps {
-  catalog?: { garmentTypes: GarmentTypeConfig[]; fabrics: Fabric[]; customers: Customer[] };
   initialOrder?: Order | null;
   orders: Order[];
   prefilledCustomer?: Customer | null;
@@ -60,7 +59,6 @@ const normalizedPhoneDigits = (value: unknown): string =>
   normalizeDigits(value).replace(/\D/g, '');
 
 export const OrderForm: React.FC<OrderFormProps> = ({
-  catalog,
   initialOrder,
   orders,
   prefilledCustomer,
@@ -75,11 +73,11 @@ export const OrderForm: React.FC<OrderFormProps> = ({
   const t = translations[language];
 
   // Available Fabrics in Inventory
-  const [fabricsList] = useState<Fabric[]>(() => catalog?.fabrics ?? storageService.getFabrics());
+  const [fabricsList] = useState<Fabric[]>(() => storageService.getFabrics());
   const [fabricSearchQuery, setFabricSearchQuery] = useState('');
 
   // Garment Types from Storage
-  const [garmentTypes] = useState<GarmentTypeConfig[]>(() => catalog?.garmentTypes ?? storageService.getGarmentTypes());
+  const [garmentTypes] = useState<GarmentTypeConfig[]>(() => storageService.getGarmentTypes());
 
   // Form State
   const [orderNumber, setOrderNumber] = useState<string>(initialOrder?.orderNumber || '');
@@ -206,7 +204,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
 
   // Auto-suggest existing customers
   const [showCustomerSuggestions, setShowCustomerSuggestions] = useState<boolean>(false);
-  const allCustomers = useMemo(() => catalog?.customers ?? storageService.getCustomers(), [catalog]);
+  const allCustomers = useMemo(() => storageService.getCustomers(), []);
   const matchingCustomers = useMemo(() => {
     const phoneDigits = normalizedPhoneDigits(customerPhone);
     if (!phoneDigits) return [];
@@ -587,7 +585,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                     setShowCustomerSuggestions(true);
                   }}
                   onFocus={() => setShowCustomerSuggestions(true)}
-                  placeholder="0771221559"
+                  placeholder=""
                   className="w-full pl-3.5 pr-10 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-mono font-bold text-stone-900 focus:bg-surface focus:border-teal-600 focus:ring-1 focus:ring-teal-600 outline-hidden"
                 />
                 <Phone className="w-4 h-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />

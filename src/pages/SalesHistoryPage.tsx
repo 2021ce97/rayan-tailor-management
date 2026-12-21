@@ -1126,7 +1126,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                     : (shopSettings?.addressEn || '')}
                 </p>
                 <div className="flex justify-center gap-2 text-[10px] text-stone-700 font-mono mt-0.5 font-bold">
-                  <span>📞 {shopSettings?.phone1 || '0771221559'}</span>
+                  <span>📞 {shopSettings?.phone1 || ''}</span>
                   {shopSettings?.whatsapp && <span>💬 {shopSettings?.whatsapp}</span>}
                 </div>
                 <div className="text-[10px] uppercase bg-stone-100 border border-stone-950 py-0.5 mt-1.5 font-black tracking-widest text-stone-900">
@@ -1279,7 +1279,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                   : (shopSettings?.addressEn || '')}
               </p>
               <div className="flex justify-center gap-2 text-[10px] text-stone-700 font-mono mt-0.5 font-bold">
-                <span>📞 {shopSettings?.phone1 || '0771221559'}</span>
+                <span>📞 {shopSettings?.phone1 || ''}</span>
                 {shopSettings?.whatsapp && <span>💬 {shopSettings?.whatsapp}</span>}
               </div>
               <div className="text-[10px] uppercase bg-stone-100 border border-stone-950 py-0.5 mt-1.5 font-black tracking-widest text-stone-900">

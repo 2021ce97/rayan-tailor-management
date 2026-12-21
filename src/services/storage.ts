@@ -1,4 +1,3 @@
-import { demoActive, garments, fields } from './demo';
 import {
   Customer,
   Order,
@@ -43,26 +42,8 @@ const state = {
     productLowStockThreshold: 3,
   } as UiPreferences,
 };
-if (demoActive) {
-  state.garmentTypes = garments;
-  state.measurementFields = fields;
-  state.designCategories = garments.flatMap(garment => ['Collar', 'Pocket'].map(title => ({
-    id: garment.key + title, key: garment.key + title, garmentCategory: garment.key,
-    titleEn: title, titleFa: title === 'Collar' ? 'یخن' : 'جیب', titlePs: title === 'Collar' ? 'غاړه' : 'جیب',
-    options: ['Classic', 'Rounded'].map(name => ({ id: name, nameEn: name, nameFa: name, namePs: name })),
-  })));
-}
-const BRAND_SETTINGS: Pick<ShopSettings, "shopNameEn" | "shopNameFa" | "shopNamePs" | "phone1" | "phone2" | "whatsapp" | "logoUrl"> = {
-  shopNameEn: "Rayan Tailor Management",
-  shopNameFa: "Rayan Tailor Management",
-  shopNamePs: "Rayan Tailor Management",
-  phone1: "0771221559",
-  phone2: "",
-  whatsapp: "0771221559",
-  logoUrl: "/rayan-logo.jpg",
-};
 const EMPTY_SETTINGS: ShopSettings = {
-  ...BRAND_SETTINGS,
+  shopNameEn:"", shopNameFa:"", shopNamePs:"", phone1:"", whatsapp:"",
   addressEn: "",
   addressFa: "",
   addressPs: "",
@@ -71,12 +52,11 @@ const EMPTY_SETTINGS: ShopSettings = {
   currencyPs: "",
 };
 
-const withCurrentBrand = (value?: Partial<ShopSettings> | null): ShopSettings => ({
+const withSettingsDefaults = (value?: Partial<ShopSettings> | null): ShopSettings => ({
   ...EMPTY_SETTINGS,
   ...(value || {}),
-  ...BRAND_SETTINGS,
 });
-let authUser: { email: string; name: string } | null = null;
+
 let languagePreference: "en" | "fa" | "ps" = "fa";
 try {
   const language = localStorage.getItem("tailor_app_lang_v1");
@@ -91,7 +71,7 @@ function requireSupabase() {
     );
 }
 async function upsert(table: string, value: any) {
-  if (demoActive) return;
+
   requireSupabase();
   const payload =
     table === "shop_settings"
@@ -105,7 +85,7 @@ async function upsert(table: string, value: any) {
   }
 }
 async function remove(table: string, id: string) {
-  if (demoActive) return;
+
   requireSupabase();
   const { data, error } = await supabase.from(table).delete().eq("id", id).select("id");
   if (error) throw error;
@@ -114,7 +94,7 @@ async function remove(table: string, id: string) {
   }
 }
 async function replaceCollection(table: string, values: Array<{ id: string }>) {
-  if (demoActive) return;
+
   requireSupabase();
   if (values.length) await upsert(table, values);
   let query = supabase.from(table).delete();
@@ -246,7 +226,7 @@ export const storageService = {
     return state.productVendors;
   },
   async deleteProductVendor(name: string) {
-    if (demoActive) return state.productVendors = state.productVendors.filter(row => row !== name);
+
     const { data, error } = await supabase.from("product_vendors").delete().eq("name", name).select("name");
     if (error) throw error;
     if (!data?.length) throw new Error("The product vendor was not deleted.");
@@ -260,7 +240,7 @@ export const storageService = {
     return state.productBrands;
   },
   async deleteProductBrand(name: string) {
-    if (demoActive) return state.productBrands = state.productBrands.filter(row => row !== name);
+
     const { data, error } = await supabase.from("product_brands").delete().eq("name", name).select("name");
     if (error) throw error;
     if (!data?.length) throw new Error("The product brand was not deleted.");
@@ -370,7 +350,6 @@ export const storageService = {
     const balanceAmount = (remaining - cents) / 100;
     const deliveredDate = order.deliveredDate || new Date().toISOString();
     const paymentStatus = balanceAmount === 0 ? 'paid' : paidAmount > 0 ? 'partial' : 'unpaid';
-    if (!demoActive) {
       const { data, error } = await supabase.from('orders').update({
         status: 'delivered', delivered_date: deliveredDate, paid_amount: paidAmount,
         balance_amount: balanceAmount, payment_status: paymentStatus, updated_at: new Date().toISOString(),
@@ -378,7 +357,6 @@ export const storageService = {
         .eq('status', order.status).select('id');
       if (error) throw error;
       if (data?.length !== 1) throw new Error("Order changed. Refresh and review the balance.");
-    }
     state.orders = replace(state.orders, { ...order, status: 'delivered', deliveredDate, paidAmount, balanceAmount, paymentStatus });
     if (order.customerId) await this.recalculateCustomerStats(order.customerId);
   },
@@ -535,19 +513,12 @@ export const storageService = {
       (row) => row.id !== id,
     );
   },
-  getShopSettings: () => withCurrentBrand(state.shopSettings),
+  getShopSettings: () => withSettingsDefaults(state.shopSettings),
   async saveShopSettings(value: ShopSettings) {
-    const brandedValue = withCurrentBrand(value);
+    const brandedValue = withSettingsDefaults(value);
     await upsert("shop_settings", brandedValue);
     state.shopSettings = brandedValue;
   },
-  getAuthUser: () => authUser,
-  saveAuthUser(value: { email: string; name: string } | null) {
-    authUser = value;
-    try { localStorage.removeItem("tailor_app_auth_user_v1"); } catch {}
-  },
-  getAuthToken: () => null,
-  saveAuthToken(_value: string | null) {},
   getLanguage: () => languagePreference,
   saveLanguage(value: "en" | "fa" | "ps") {
     languagePreference = value;
@@ -575,7 +546,7 @@ export const storageService = {
     return `MA-${String((numbers.length ? Math.max(...numbers) : 0) + 1).padStart(4, "0")}`;
   },
   async syncFromDatabase() {
-    if (demoActive) return;
+
   requireSupabase();
     const snapshot = {...state};
     const tables = [
@@ -632,7 +603,7 @@ export const storageService = {
     state.expenses = fromDatabaseRows("expenses", expenses);
     state.measurementFields = fromDatabaseRows("measurement_fields", fields);
     state.designCategories = fromDatabaseRows("design_categories", designs);
-    state.shopSettings = withCurrentBrand(settings[0]?.data);
+    state.shopSettings = withSettingsDefaults(settings[0]?.data);
     state.productCategories = fromDatabaseRows(
       "product_categories",
       categories,

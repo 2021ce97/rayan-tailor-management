@@ -76,8 +76,6 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   // Modals & Forms
   const [isAddingNew, setIsAddingNew] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
-  const [isSqlModalOpen, setIsSqlModalOpen] = useState(false);
-  const [sqlCopied, setSqlCopied] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
   const [adjustmentToast, setAdjustmentToast] = useState<{ title: string; amount: number } | null>(null);
 
@@ -112,12 +110,6 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     expenses.forEach(e => {
       if (e.spentBy && e.spentBy.trim()) set.add(e.spentBy.trim());
     });
-    // Add default popular Afghan shop staff names if empty
-    if (set.size === 0) {
-      set.add('Kawsar (کوثر)');
-      set.add('Ahmad (احمد)');
-      set.add('Ustad Karim (استاد کریم)');
-    }
     return Array.from(set);
   }, [expenses]);
 
@@ -127,7 +119,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     setFormCategory('materials');
     setFormAmount('');
     setFormDate(new Date().toISOString().slice(0, 10));
-    setFormSpentBy(existingPersons[0] || 'Kawsar (کوثر)');
+    setFormSpentBy(existingPersons[0] || '');
     setFormPaymentMethod('cash');
     setFormReceiptNumber('');
     setFormNotes('');
@@ -324,49 +316,6 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-  };
-
-  const sqlCode = `-- ========================================================
--- Supabase SQL Code: Shop Expenses Table
--- Run this in your Supabase SQL Editor:
--- ========================================================
-
-create table if not exists public.expenses (
-  id text primary key,
-  title text not null,
-  category text not null default 'other',
-  amount numeric not null default 0,
-  date date not null default current_date,
-  spent_by text not null default '',
-  payment_method text not null default 'cash',
-  receipt_number text,
-  notes text,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-
--- Indexes for optimal performance
-create index if not exists idx_expenses_date on public.expenses(date desc);
-create index if not exists idx_expenses_category on public.expenses(category);
-create index if not exists idx_expenses_spent_by on public.expenses(spent_by);
-create index if not exists idx_expenses_created_at on public.expenses(created_at desc);
-
--- Enable RLS and setup permissions
-alter table public.expenses enable row level security;
-grant select, insert, update, delete on public.expenses to authenticated;
-revoke all on public.expenses from anon;
-
-drop policy if exists authenticated_manage_expenses on public.expenses;
-create policy authenticated_manage_expenses on public.expenses
-  for all to authenticated using (true) with check (true);
-
-drop policy if exists anon_manage_expenses on public.expenses;
-`;
-
-  const handleCopySql = () => {
-    navigator.clipboard.writeText(sqlCode);
-    setSqlCopied(true);
-    setTimeout(() => setSqlCopied(false), 2500);
   };
 
   return (
@@ -831,20 +780,7 @@ drop policy if exists anon_manage_expenses on public.expenses;
         )}
       </div>
 
-<details className="no-print rounded-xl border border-line bg-surface-muted px-4 py-3 text-xs text-muted">
-<summary className="cursor-pointer font-semibold">{language === 'fa' ? 'ابزارهای پیشرفته' : language === 'ps' ? 'پرمختللي وسایل' : 'Advanced tools'}</summary>
-<div className="pt-3">          {/* Supabase SQL code button */}
-          <button
-            onClick={() => setIsSqlModalOpen(true)}
-            className="ui-button ui-button--secondary flex items-center gap-2 px-3 py-2 text-xs font-bold text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-xl transition-all cursor-pointer border border-stone-300"
-            title="View Supabase SQL code"
-          >
-            <Database className="w-4 h-4 text-emerald-600" />
-            <span>{language === 'fa' ? 'کد SQL برای Supabase' : language === 'ps' ? 'د Supabase لپاره SQL کوډ' : 'Supabase SQL Code'}</span>
-          </button>
 
-</div>
-</details>
 
       {/* Add / Edit Expense Modal */}
       {(isAddingNew || editingExpense) && (
@@ -967,7 +903,7 @@ drop policy if exists anon_manage_expenses on public.expenses;
                     required
                     value={formSpentBy}
                     onChange={e => setFormSpentBy(e.target.value)}
-                    placeholder={language === 'fa' ? 'نام شخص پرداخت‌کننده (مثلاً: کوثر، احمد، استاد کریم...)' : language === 'ps' ? 'د لګوونکي کس نوم (لکه: کوثر، احمد، استاد کریم...)' : 'Name of person who made expense (e.g. Kawsar, Ahmad...)'}
+                    aria-label={t.spentBy}
                     className="w-full text-xs font-medium border border-stone-300 rounded-xl px-3 py-2.5 outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400"
                   />
                 </div>
@@ -1189,84 +1125,6 @@ drop policy if exists anon_manage_expenses on public.expenses;
         </div>
       )}
 
-      {/* Supabase SQL Code Modal */}
-      {isSqlModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-stone-900 text-stone-100 w-full max-w-2xl rounded-2xl shadow-2xl border border-stone-800 overflow-hidden my-8">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-stone-800 bg-stone-950">
-              <div className="flex items-center gap-2.5">
-                <Database className="w-5 h-5 text-emerald-400" />
-                <div>
-                  <h3 className="font-bold text-sm text-white">
-                    {language === 'fa' ? 'دستورات SQL برای دیتابیس Supabase' : language === 'ps' ? 'د Supabase لپاره SQL هدایتونه' : 'Supabase SQL Code for Expenses Table'}
-                  </h3>
-                  <p className="text-[11px] text-stone-400">
-                    {language === 'fa' ? 'این کد را در بخش SQL Editor در Supabase کاپی کرده و Run کنید' : language === 'ps' ? 'دا کوډ په Supabase SQL Editor کې کاپي او Run کړئ' : 'Copy and paste into your Supabase Dashboard -> SQL Editor and click Run'}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsSqlModalOpen(false)}
-                className="text-stone-400 hover:text-white p-1.5 rounded-lg hover:bg-stone-800 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-4">
-              <div className="bg-emerald-950/40 border border-emerald-800/40 text-emerald-300 text-xs p-3 rounded-xl flex items-start gap-2.5">
-                <Sparkles className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-bold">
-                    {language === 'fa' ? 'همگام‌سازی ابری خودکار' : language === 'ps' ? 'اتوماتیک کلاوډ سنک' : 'Cloud Synchronization Enabled'}
-                  </div>
-                  <div className="text-[11px] text-emerald-400/90 mt-0.5">
-                    {language === 'fa'
-                      ? 'این جدول فیلدهای عنوان مصرف، مبلغ، تاریخ، نام شخص، نحوه پرداخت و یادداشت را ذخیره و بین تمام دستگاه‌ها در لحظه همگام می‌سازد.'
-                      : language === 'ps'
-                      ? 'دا جدول به ستاسو د مصارفو عنوان، پیسې، نېټه، د کس نوم، او سند په ټولو دستګاوو کې په مستقیمه توګه همګام کړي.'
-                      : 'This table stores expense title, amount, date, spender name, category, payment method, and receipts in real time.'}
-                  </div>
-                </div>
-              </div>
-
-              <div className="relative">
-                <pre className="bg-black/70 p-4 rounded-xl text-emerald-400 text-xs font-mono overflow-x-auto max-h-72 border border-stone-800">
-                  {sqlCode}
-                </pre>
-                <button
-                  onClick={handleCopySql}
-                  className="absolute top-3 end-3 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-md cursor-pointer"
-                >
-                  {sqlCopied ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
-                      <span>{language === 'fa' ? 'کاپی شد!' : language === 'ps' ? 'کاپي شو!' : 'Copied!'}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>{language === 'fa' ? 'کاپی کد SQL' : language === 'ps' ? 'د SQL کوډ کاپي' : 'Copy SQL'}</span>
-                    </>
-                  )}
-                </button>
-              </div>
-
-              <div className="flex items-center justify-between text-xs pt-2 border-t border-stone-800">
-                <div className="text-stone-400">
-                  File location: <code className="text-stone-300 font-mono">/supabase/migrations/20260924_expenses.sql</code>
-                </div>
-                <button
-                  onClick={() => setIsSqlModalOpen(false)}
-                  className="ui-button ui-button--secondary px-4 py-2 rounded-xl text-xs font-bold bg-stone-800 hover:bg-stone-700 text-white cursor-pointer"
-                >
-                  {t.close}
-                </button>
-              </div>
-            </div>
           </div>
-        </div>
-      )}
-    </div>
   );
 };

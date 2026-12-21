@@ -35,7 +35,7 @@ interface ReceiptSettingsPanelProps {
   onSettingsUpdated?: () => void;
 }
 
-const SHOP_QR_URL = 'https://simple-tailor-shop.vercel.app/';
+const SHOP_QR_URL = window.location.origin;
 
 export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
   shopSettings,
@@ -157,6 +157,7 @@ export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
     });
   };
 
+  const previewOrder = storageService.getOrders()[0];
   const currencyText = language === 'ps' 
     ? (settings.currencyPs || 'افغانۍ') 
     : language === 'fa' 
@@ -686,8 +687,8 @@ export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
                     {shopTitle || 'Rayan Tailor Management'}
                   </h4>
                   <div className="flex justify-between items-center text-[10px] font-semibold text-stone-700 mt-1 pt-1 border-t border-dotted border-stone-300">
-                    <span>تلیفون: <b className="font-mono">{settings.phone1 || '0771221559'}</b></span>
-                    <span>واتساپ: <b className="font-mono">{settings.whatsapp || '0771221559'}</b></span>
+                    <span>تلیفون: <b className="font-mono">{settings.phone1 || ''}</b></span>
+                    <span>واتساپ: <b className="font-mono">{settings.whatsapp || ''}</b></span>
                   </div>
                   <p className="text-[9px] text-stone-500 mt-0.5 truncate">
                     {language === 'ps' ? settings.addressPs : language === 'fa' ? settings.addressFa : settings.addressEn}
@@ -698,11 +699,11 @@ export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
                 <div className="grid grid-cols-2 border-b-2 border-stone-900 text-[11px] font-bold bg-stone-50 my-1">
                   <div className="p-1.5 border-l border-stone-900 flex justify-between">
                     <span className="text-stone-500">{language === 'fa' ? 'شماره بل:' : 'Bill #:'}</span>
-                    <span className="font-mono font-black">ORD-8821</span>
+                    <span className="font-mono font-black">{previewOrder?.orderNumber || '—'}</span>
                   </div>
                   <div className="p-1.5 flex justify-between">
                     <span className="text-stone-500">{language === 'fa' ? 'مشتری:' : 'Client:'}</span>
-                    <span className="font-black truncate max-w-[100px]">{language === 'fa' ? 'احمد شاه' : 'Ahmad Shah'}</span>
+                    <span className="font-black truncate max-w-[100px]">{previewOrder?.customerName || '—'}</span>
                   </div>
                 </div>
 
@@ -710,17 +711,10 @@ export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
                 <div className="border border-stone-800 my-1">
                   <div className="bg-stone-100 px-2 py-1 font-bold text-[10px] border-b border-stone-800 flex justify-between">
                     <span>{language === 'fa' ? 'اندازه‌های ثبت شده (انچ)' : 'Measurements (Inches)'}</span>
-                    <span>{language === 'fa' ? 'پیراهن و تنبان' : 'Suit'}</span>
+                    <span>{previewOrder?.garmentType || '—'}</span>
                   </div>
-                  <div className="grid grid-cols-3 divide-x divide-x-reverse divide-stone-300 text-[10px] text-center p-1 font-semibold">
-                    <div>قد: <b className="font-mono">41.5</b></div>
-                    <div>شانه: <b className="font-mono">18.0</b></div>
-                    <div>آستین: <b className="font-mono">24.5</b></div>
-                  </div>
-                  <div className="grid grid-cols-3 divide-x divide-x-reverse divide-stone-300 text-[10px] text-center p-1 border-t border-stone-200 font-semibold">
-                    <div>یخن: <b className="font-mono">16.0</b></div>
-                    <div>چاتی: <b className="font-mono">22.0</b></div>
-                    <div>پاچه: <b className="font-mono">17.5</b></div>
+                  <div className="grid grid-cols-3 gap-1 p-1 text-[10px]">
+                    {Object.entries(previewOrder?.measurements || {}).map(([key,value])=><span key={key}>{key}: {value}</span>)}
                   </div>
                 </div>
 
@@ -728,29 +722,29 @@ export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
                 {settings.receiptShowNotes !== false && (
                   <div className="p-1.5 bg-teal-50/80 border border-teal-300 text-[10px] text-stone-800 my-1 rounded-xs">
                     <b className="text-teal-900 block">{language === 'fa' ? 'یادداشت خیاط:' : 'Tailor Note:'}</b>
-                    <span>{language === 'fa' ? 'یخن قاق 4 سانتی، جیب دوتایی ساده، دوخت دست‌دوز' : 'Collared neckline, dual side pockets, hand-stitched hem'}</span>
+                    <span>{previewOrder?.specialInstructions || '—'}</span>
                   </div>
                 )}
 
                 {/* Delivery Date & Time */}
                 <div className="p-1 border border-dashed border-stone-400 my-1 flex justify-between items-center text-[10px]">
-                  <span>{language === 'fa' ? 'تاریخ تسلیمی:' : 'Delivery:'} <b className="font-mono">{new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10)}</b></span>
-                  <span>{language === 'fa' ? 'تعداد:' : 'Qty:'} <b className="font-mono">2</b></span>
+                  <span>{language === 'fa' ? 'تاریخ تسلیمی:' : 'Delivery:'} <b className="font-mono">{previewOrder?.deliveryDate || '—'}</b></span>
+                  <span>{language === 'fa' ? 'تعداد:' : 'Qty:'} <b className="font-mono">{previewOrder?.quantity ?? '—'}</b></span>
                 </div>
 
                 {/* Financial Summary */}
                 <div className="grid grid-cols-3 border-2 border-stone-900 text-center font-bold divide-x divide-x-reverse divide-stone-900 bg-stone-50 my-1">
                   <div className="p-1">
                     <div className="text-[9px] text-stone-500">{language === 'fa' ? 'مجموع' : 'Total'}</div>
-                    <div className="font-mono font-black text-stone-950 text-xs">3,500 <span className="text-[8px] font-normal">{currencyText}</span></div>
+                    <div className="font-mono font-black text-stone-950 text-xs">{previewOrder?.totalAmount ?? '—'} <span className="text-[8px] font-normal">{currencyText}</span></div>
                   </div>
                   <div className="p-1 bg-emerald-50">
                     <div className="text-[9px] text-emerald-700">{language === 'fa' ? 'رسید' : 'Paid'}</div>
-                    <div className="font-mono font-black text-emerald-700 text-xs">2,000 <span className="text-[8px] font-normal">{currencyText}</span></div>
+                    <div className="font-mono font-black text-emerald-700 text-xs">{previewOrder?.paidAmount ?? '—'} <span className="text-[8px] font-normal">{currencyText}</span></div>
                   </div>
                   <div className="p-1 bg-teal-50">
                     <div className="text-[9px] text-teal-800">{language === 'fa' ? 'باقی' : 'Due'}</div>
-                    <div className="font-mono font-black text-rose-600 text-xs">1,500 <span className="text-[8px] font-normal">{currencyText}</span></div>
+                    <div className="font-mono font-black text-rose-600 text-xs">{previewOrder?.balanceAmount ?? '—'} <span className="text-[8px] font-normal">{currencyText}</span></div>
                   </div>
                 </div>
 
@@ -758,13 +752,13 @@ export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
                 <div className="py-2 border-t border-b border-dashed border-stone-400 my-1 flex items-center justify-around">
                     {settings.receiptShowBarcode !== false && (
                       <div className="text-center">
-                        <BarcodeView value="ORD-8821" height={22} width={1.1} fontSize={8} />
-                        <span className="text-[8px] text-stone-500 block">ORD-8821</span>
+                        <BarcodeView value={previewOrder?.orderNumber || ''} height={22} width={1.1} fontSize={8} />
+                        <span className="text-[8px] text-stone-500 block">{previewOrder?.orderNumber || '—'}</span>
                       </div>
                     )}
                     <div className="text-center">
                       <QrCodeView value={SHOP_QR_URL} size={48} className="mx-auto" label="Shop website QR code" />
-                      <span className="text-[7px] text-stone-500 block mt-0.5">simple-tailor-shop.vercel.app</span>
+                      <span className="text-[7px] text-stone-500 block mt-0.5">{window.location.host}</span>
                     </div>
                 </div>
 

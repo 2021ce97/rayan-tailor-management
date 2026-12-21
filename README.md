@@ -1,35 +1,28 @@
-# Simple Tailor Shop
-
-A tailored shop-management system for orders, customer measurements, fabric and product inventory, sales history, receipts, backups, and Dari/Pashto/English use.
+# Rayan Tailor Management
 
 ## Source structure
 
 - `src/pages` — full application screens
 - `src/components` — reusable interface components
-- `src/services` — shop data operations, printing, and legacy-data migration
+- `src/services` — Supabase shop operations and printing
 - `src/lib` — Supabase client and shared helpers
 - `src/translations` — English, Dari, and Pashto copy
-- `supabase/migrations` — database schema and security changes.........
+- `supabase/migrations` — database schema and security changes
 
 ## Local setup
 
-1. Install Node.js 20+ and run `npm install`.
-2. Run `supabase/migrations/20260922_direct_client.sql` in the Supabase SQL Editor.
-3. Create the staff user in Supabase Authentication > Users.
-4. Copy `.env.example` to `.env` and set the Supabase URL and publishable key. Do not commit `.env`.
-5. Run `npm run dev`, then open the URL Vite displays.
+1. Use Node.js 22.13+ and run `npm ci`.
+2. In a **new Supabase project**, run `supabase/rayan_complete_setup.sql`. For an existing installation, apply only pending migrations, including `20261221_staff_access.sql`.
+3. Invite or create the staff account through Supabase Authentication. In the trusted SQL Editor, replace the placeholder UUID below with its verified Auth user ID. Reauthenticate after granting access. Users cannot grant this flag through editable profile metadata.
 
-The React app connects directly to Supabase. On the first successful login, legacy browser data is uploaded to Supabase and removed from browser storage after the upload succeeds.
+~~~sql
+update auth.users
+set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"shop_staff":true}'::jsonb
+where id = '<STAFF-AUTH-USER-UUID>'::uuid;
+~~~
 
-## Duplicate bill numbers
-
-Run `supabase/migrations/20261118_allow_duplicate_order_numbers.sql` in the Supabase SQL Editor before deploying the duplicate-bill-number update. Apply it after the earlier migrations, including `20261021_manual_order_numbers.sql`.
-
-The migration removes bill-number uniqueness while preserving each order's internal ID and existing data. It also lets public tracking return every matching bill, beyond the previous 20-result limit. Both dashboard search fields show all matching orders, subject to the selected status and payment filters.
-
-## Production
-
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the deployment provider, then run `npm run build`....,,,,..m.....
+4. Configure `VITE_SUPABASE_URL` and the public `VITE_SUPABASE_PUBLISHABLE_KEY` from the project's Connect panel. Keep service-role and secret keys out of Vite, the repository and deployment build inputs.
+5. Run `npm run dev` locally or `npm run build` for production. Sign in with the staff email and password. Shop records and settings are stored in Supabase; the browser retains the authentication session and language preference.
 
 ## Operations
 

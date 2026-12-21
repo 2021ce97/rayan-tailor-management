@@ -1,8 +1,7 @@
-import { enterDemo } from '../services/demo';
 import React, { useState } from 'react';
 import { Language, ShopSettings } from '../types';
 import { translations } from '../translations/i18n';
-import { supabase } from '../lib/supabase';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { 
   Scissors, 
   Lock, 
@@ -14,8 +13,7 @@ import {
   ShieldCheck,
   Ruler,
   FileText,
-  AlertCircle,
-  ArrowLeft
+  AlertCircle
 } from 'lucide-react';
 
 interface LoginViewProps {
@@ -44,18 +42,22 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!isSupabaseConfigured) {
+      setError(language === 'en' ? 'Supabase connection is not configured.' : language === 'fa' ? 'اتصال به سوپابیس تنظیم نشده است.' : 'د سوپابېس اتصال نه دی تنظیم شوی.');
+      return;
+    }
     setIsLoading(true);
 
     try {
-      if (email.trim().toLowerCase() === 'demo') {
-        if (password !== 'TailorDemo26') throw new Error('Invalid demo password');
-        return enterDemo();
-      }
       const { data, error: loginError } = await supabase.auth.signInWithPassword({
         email: email.trim().toLowerCase(),
         password,
       });
       if (loginError || !data.user) throw loginError || new Error('Invalid credentials');
+      if (data.user.app_metadata?.shop_staff !== true) {
+        await supabase.auth.signOut();
+        throw new Error('Staff access required');
+      }
       onLoginSuccess({
         email: data.user.email || email.trim().toLowerCase(),
         name: String(data.user.user_metadata?.name || data.user.email?.split('@')[0] || 'Admin'),
@@ -81,10 +83,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
       {/* Top Header / Language Switcher */}
       <header className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 flex items-center justify-between z-10">
         <div className="flex items-center gap-3">
-          <a href="/" className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-300 hover:text-white transition" aria-label="Back to customer tracking">
-            <ArrowLeft className="h-4 w-4" />
-            <span>{language === 'fa' ? 'بازگشت' : language === 'ps' ? 'بېرته' : 'Back'}</span>
-          </a>
           <div className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center text-white font-black shadow-lg shadow-accent/20">
             <img src={shopSettings.logoUrl || '/rayan-logo.jpg'} alt="Rayan Tailor Management" className="h-full w-full rounded-xl object-contain" />
           </div>
@@ -162,7 +160,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 htmlFor="login-email" 
                 className="block text-xs font-bold text-stone-300 mb-1.5"
               >
-                {language === 'fa' ? 'ایمیل یا نام کاربری' : language === 'ps' ? 'بریښنالیک یا کارن نوم' : 'Email or username'}
+                {t.email}
               </label>
               <div className="relative">
                 <div className={`absolute inset-y-0 ${isRtl ? 'right-0 pr-3.5' : 'left-0 pl-3.5'} flex items-center pointer-events-none text-stone-300`}>
@@ -170,7 +168,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 </div>
                 <input
                   id="login-email"
-                  type="text" autoComplete="username"
+                  type="email" autoComplete="username"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -229,7 +227,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <span>{isLoading ? t.loading : t.signInBtn}</span>
             </button>
           </form>
-          <p dir="ltr" className="text-center text-xs text-stone-300 py-3">Demo login · <strong>demo</strong> / <strong>TailorDemo26</strong></p>
 
           </div>
       </main>
@@ -237,9 +234,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
       {/* Footer */}
       <footer className="w-full max-w-6xl mx-auto px-4 py-4 text-center text-stone-300 text-xs z-10">
         <p>© {new Date().getFullYear()} {shopTitle} • {language === 'fa' ? 'تمامی حقوق محفوظ است' : language === 'ps' ? 'ټولې حقونه خوندي دي' : 'All rights reserved'}</p>
-        <a href="/" className="mt-2 inline-block text-accent-soft hover:text-white transition">
-          {language === 'fa' ? 'پیگیری وضعیت لباس مشتری' : language === 'ps' ? 'د خپلو جامو حالت وګورئ' : 'Track your cloth order'}
-        </a>
       </footer>
     </div>
   );

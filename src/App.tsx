@@ -17,10 +17,9 @@ import { Navbar } from './components/Navbar';
 import { ShopHome, MainNavTab, SettingsSubTab } from './components/ShopHome';
 import { LoginView } from './pages/LoginPage';
 import { PublicTrackingView } from './pages/PublicTrackingPage';
-import { supabase, isSupabaseConfigured } from './lib/supabase';
+import { supabase } from './lib/supabase';
 import { getErrorMessage } from './lib/errors';
 
-import { demoActive, leaveDemo } from './services/demo';
 const Overview = lazy(() => import("./pages/OverviewPage"));
 const Delivery = lazy(() => import("./pages/DeliveryPage"));
 const Dashboard = lazy(() => import('./pages/DashboardPage').then(module => ({ default: module.Dashboard })));
@@ -35,62 +34,20 @@ const ReceiptSlipModal = lazy(() => import('./components/ReceiptSlipModal').then
 const ReportsView = lazy(() => import('./pages/ReportsPage').then(module => ({ default: module.ReportsView })));
 
 export default function App() {
-  const [currentPath, setCurrentPath] = useState(() => window.location.pathname);
-
-  useEffect(() => {
-    const handlePopState = () => {
-      setCurrentPath(window.location.pathname);
-    };
-    const handleClick = (e: MouseEvent) => {
-      if (demoActive) return;
-      const target = (e.target as HTMLElement)?.closest('a');
-      if (target) {
-        const href = target.getAttribute('href');
-        if (href && (href === '/' || href === '/login' || href === '/track' || href === '/customer-tracking' || href === '/customer-search')) {
-          e.preventDefault();
-          window.history.pushState({}, '', href);
-          setCurrentPath(href);
-        }
-      }
-    };
-    window.addEventListener('popstate', handlePopState);
-    document.addEventListener('click', handleClick);
-    return () => {
-      window.removeEventListener('popstate', handlePopState);
-      document.removeEventListener('click', handleClick);
-    };
-  }, []);
-
-  if (currentPath === '/demo') return <ShopApp />;
-  if (currentPath === '/login') {
-    return <ShopApp />;
-  }
-
-  return <PublicTrackingView />;
-}
-
-function ShopApp() {
-
   // 1. Language State & RTL
   const [language, setLanguage] = useState<Language>(() => storageService.getLanguage());
 
   // 2. Authentication State
-  const [currentUser, setCurrentUser] = useState<{ email: string; name: string } | null>(() => demoActive ? { email: 'demo@example.invalid', name: 'Demo' } : storageService.getAuthUser());
+  const [currentUser, setCurrentUser] = useState<{ email: string; name: string } | null>(null);
 
   useEffect(() => {
-    if (demoActive) return;
-    supabase.auth.getUser().then(({ data }: any) => {
-      if (data?.user) {
-        const u = { email: data.user.email || '', name: String(data.user.user_metadata?.name || data.user.email?.split('@')[0] || 'Admin') };
-        setCurrentUser(u);
-        storageService.saveAuthUser(u);
-      }
-    }).catch(() => {});
+
     const { data: listener } = supabase.auth.onAuthStateChange((_event: any, session: any) => {
-      const user = session?.user;
+      if (_event === 'SIGNED_OUT') { window.location.replace('/login'); return; }
+      const user = session?.user?.app_metadata?.shop_staff === true ? session.user : null;
       const u = user ? { email: user.email || '', name: String(user.user_metadata?.name || user.email?.split('@')[0] || 'Admin') } : null;
       setCurrentUser(u);
-      storageService.saveAuthUser(u);
+
     });
     return () => listener?.subscription?.unsubscribe();
   }, []);
@@ -316,21 +273,22 @@ function ShopApp() {
 
   // Login handler
   const handleLoginSuccess = (user: { email: string; name: string }) => {
-    storageService.saveAuthUser(user);
+
     setCurrentUser(user);
     setDataLoading(true);
   };
 
   // Logout handler
   const handleSignOut = async () => {
-    if (demoActive) return leaveDemo();
+
     await supabase.auth.signOut();
-    storageService.saveAuthUser(null);
+
     setCurrentUser(null);
   };
 
   // Navigation Selection Handler (from Sidebar or Navbar)
   const handleSelectNav = (tab: MainNavTab, subTab?: SettingsSubTab) => {
+    window.scrollTo(0,0);
     if (tab === 'new_order') {
       setEditingOrder(null);
       setPrefilledCustomer(null);
@@ -460,6 +418,7 @@ function ShopApp() {
         <main className="rayan-workspace flex-1 min-w-0 w-full max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-3 sm:py-5">
           <Suspense fallback={<div className="grid min-h-[45vh] place-items-center"><div className="h-9 w-9 animate-spin rounded-full border-4 border-stone-200 border-t-teal-600" /></div>}>
           {currentTab === 'home' && <ShopHome language={language} name={currentUser.name} onSelect={handleSelectNav} />}
+          {currentTab === 'tracking' && <PublicTrackingView language={language} records={orders} shopSettings={shopSettings} />}
           {currentTab === 'overview' && <Overview orders={orders} sales={productSales} expenses={expenses} language={language} currency={currencySymbol}/>}
           {currentTab === 'delivery' && <Delivery orders={orders} language={language} currency={currencySymbol} onUpdated={refreshOrders} />}
           {currentTab === 'dashboard' && (

@@ -31,7 +31,7 @@ import {
 import { printReceiptElement, downloadReceiptPdf } from '../services/printService';
 
 export type ReceiptSlipMode = 'tailor' | 'customer';
-const SHOP_QR_URL = 'https://simple-tailor-shop.vercel.app/';
+const SHOP_QR_URL = window.location.origin;
 
 const LEGACY_MEASUREMENT_FIELDS: Record<string, {
   en: string;
@@ -382,7 +382,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
         </div>
         <div className="min-w-0 text-center">
           <h1 className="text-base sm:text-lg font-black tracking-tight text-stone-950 font-serif leading-tight break-words">{shopName}</h1>
-          <span className="inline-block mt-0.5 rounded-full bg-stone-950 px-3 py-0.5 font-mono text-[11px] font-black text-white">{shopSettings.phone1 || '0771221559'}</span>
+          <span className="inline-block mt-0.5 rounded-full bg-stone-950 px-3 py-0.5 font-mono text-[11px] font-black text-white">{shopSettings.phone1 || ''}</span>
         </div>
         <div className="flex h-12 items-center justify-center">
           {showLogo && <img src={logoUrl} alt={shopName} className="h-12 w-12 object-contain" />}
@@ -493,7 +493,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
         <div className="border-2 border-stone-950 p-1 flex justify-between items-center divide-x-2 divide-stone-950 bg-white mb-1.5">
           <div className="flex-1 text-center px-0.5">
             <BarcodeView 
-              value={order.customerPhone || '0780000000'} 
+              value={order.customerPhone || ''} 
               height={22} 
               width={1.05} 
               fontSize={8} 
@@ -548,7 +548,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
         </div>
         <div className="min-w-0 text-center">
           <h1 className="text-base sm:text-lg font-black tracking-tight text-stone-950 font-serif leading-tight break-words">{shopName}</h1>
-          <span className="inline-block mt-0.5 rounded-full bg-stone-950 px-3 py-0.5 font-mono text-[11px] font-black text-white">{shopSettings.phone1 || '0771221559'}</span>
+          <span className="inline-block mt-0.5 rounded-full bg-stone-950 px-3 py-0.5 font-mono text-[11px] font-black text-white">{shopSettings.phone1 || ''}</span>
         </div>
         <div className="flex h-12 items-center justify-center">
           {showLogo && <img src={logoUrl} alt={shopName} className="h-12 w-12 object-contain" />}
@@ -573,7 +573,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
           </div>
           <div className="flex-1 text-center px-0.5">
             <BarcodeView 
-              value={order.customerPhone || '0780000000'} 
+              value={order.customerPhone || ''} 
               height={22} 
               width={1.05} 
               fontSize={8} 
