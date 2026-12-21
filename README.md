@@ -24,6 +24,6 @@ where id = '<STAFF-AUTH-USER-UUID>'::uuid;
 4. Configure `VITE_SUPABASE_URL` and the public `VITE_SUPABASE_PUBLISHABLE_KEY` from the project's Connect panel. Keep service-role and secret keys out of Vite, the repository and deployment build inputs.
 5. Run `npm run dev` locally or `npm run build` for production. Sign in with the staff email and password. Shop records and settings are stored in Supabase; the browser retains the authentication session and language preference.
 
-## Operations
+## Operations;;;;
 
 Apply the order-cost migration before deploying this client. Enter both costs per order, including explicit zeros, or leave both blank for the historical 30% estimate. Avoid counting the same direct cost again as an operating expense. Run `npm test` with Node 22.13 or later. See [database recovery and load measurements](docs/database-recovery.md).
