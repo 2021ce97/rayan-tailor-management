@@ -42,9 +42,11 @@ export default function App() {
 
   useEffect(() => {
 
+    let hadStaffSession = false;
     const { data: listener } = supabase.auth.onAuthStateChange((_event: any, session: any) => {
-      if (_event === 'SIGNED_OUT') { window.location.replace('/login'); return; }
+      if (_event === 'SIGNED_OUT' && hadStaffSession) { window.location.replace('/login'); return; }
       const user = session?.user?.app_metadata?.shop_staff === true ? session.user : null;
+      hadStaffSession = Boolean(user);
       const u = user ? { email: user.email || '', name: String(user.user_metadata?.name || user.email?.split('@')[0] || 'Admin') } : null;
       setCurrentUser(u);
 

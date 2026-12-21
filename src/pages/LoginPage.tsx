@@ -53,17 +53,30 @@ export const LoginView: React.FC<LoginViewProps> = ({
         email: email.trim().toLowerCase(),
         password,
       });
-      if (loginError || !data.user) throw loginError || new Error('Invalid credentials');
+      if (loginError || !data.user) {
+        if (loginError?.code === 'email_not_confirmed') {
+          setError(language === 'en' ? 'Confirm your email address before signing in.' : language === 'fa' ? 'پیش از ورود، آدرس ایمیل خود را تأیید کنید.' : 'له ننوتلو مخکې خپل بریښنالیک تایید کړئ.');
+        } else if (loginError?.status === 429) {
+          setError(language === 'en' ? 'Too many attempts. Please try again later.' : language === 'fa' ? 'تعداد تلاش‌ها زیاد است. بعداً دوباره تلاش کنید.' : 'هڅې ډېرې شوې دي. وروسته بیا هڅه وکړئ.');
+        } else if (loginError?.code === 'invalid_credentials') {
+          setError(t.invalidCredentials);
+        } else {
+          throw loginError || new Error('Sign-in failed');
+        }
+        return;
+      }
       if (data.user.app_metadata?.shop_staff !== true) {
-        await supabase.auth.signOut();
-        throw new Error('Staff access required');
+        await supabase.auth.signOut({ scope: 'local' });
+        setError(language === 'en' ? 'Your email and password are correct. Ask your shop administrator to enable staff access for this account.' : language === 'fa' ? 'ایمیل و رمز عبور درست است. از مدیر دکان بخواهید دسترسی کارمند را برای این حساب فعال کند.' : 'بریښنالیک او پټنوم سم دي. د دوکان له مدیر څخه وغواړئ چې دې حساب ته د کارکوونکي لاسرسی ورکړي.');
+        return;
       }
       onLoginSuccess({
         email: data.user.email || email.trim().toLowerCase(),
         name: String(data.user.user_metadata?.name || data.user.email?.split('@')[0] || 'Admin'),
       });
     } catch {
-      setError(t.invalidCredentials || 'Invalid email or password. Please check your credentials.');
+      setError(language === 'en' ? 'Unable to reach the sign-in service or complete sign-in. Please try again.' : language === 'fa' ? 'ورود به سیستم انجام نشد. دوباره تلاش کنید.' : 'ننوتل بشپړ نه شول. بیا هڅه وکړئ.');
+    } finally {
       setIsLoading(false);
     }
   };
