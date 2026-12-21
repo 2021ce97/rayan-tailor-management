@@ -12,14 +12,8 @@
 ## Local setup
 
 1. Use Node.js 22.13+ and run `npm ci`.
-2. In a **new Supabase project**, run `supabase/rayan_complete_setup.sql`. For an existing installation, apply only pending migrations, including `20261221_staff_access.sql`.
-3. Invite or create the staff account through Supabase Authentication. In the trusted SQL Editor, replace the placeholder UUID below with its verified Auth user ID. Reauthenticate after granting access. Users cannot grant this flag through editable profile metadata.
-
-~~~sql
-update auth.users
-set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"shop_staff":true}'::jsonb
-where id = '<STAFF-AUTH-USER-UUID>'::uuid;
-~~~
+2. In Supabase Authentication settings enable **Write audit logs to the database**. For a fresh project run `supabase/rayan_complete_setup.sql`. For an existing installation apply pending migrations through `20261222_auto_provision_staff.sql` once.
+3. In **Authentication → Users → Add user → Create new user**, enter the staff email and password. Auto-confirm the email or have the user confirm it before signing in. The database grants staff access when Supabase records its privileged email-user creation event. Existing accounts with a matching retained event are enrolled once. Public signups, missing audit evidence and explicit staff denials are excluded. Sign out and back in to refresh an existing session. See [Supabase Auth audit logs](https://supabase.com/docs/guides/auth/audit-logs).
 
 4. Configure `VITE_SUPABASE_URL` and the public `VITE_SUPABASE_PUBLISHABLE_KEY` from the project's Connect panel. Keep service-role and secret keys out of Vite, the repository and deployment build inputs.
 5. Run `npm run dev` locally or `npm run build` for production. Sign in with the staff email and password. Shop records and settings are stored in Supabase; the browser retains the authentication session and language preference.
