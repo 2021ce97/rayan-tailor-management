@@ -33,12 +33,12 @@ export default function Overview({ orders, sales, expenses, language, currency }
   const last = Math.max(0,Math.ceil(rows.length/10)-1);
   const current = Math.min(page,last);
   return <section className="shop-overview">
-    <h1>{local('Overview','مرور کلی','ټولیزه کتنه')}</h1>
+    <h1>{local('Overview','خلاصه','لنډیز')}</h1>
     <dl className="shop-statline">{metrics.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     {f.estimatedOrders > 0 && <small>{local('Orders without recorded costs use a 30% cost estimate.','مفاد با تخمین 30٪ هزینهٔ خیاطی محاسبه شده است.','ګټه د خیاطۍ د 30٪ اټکلي لګښت له مخې حساب شوې ده.')}</small>}
     <nav>{tabs.map(([key,label])=><button key={key} aria-pressed={view===key} onClick={()=>{setView(key);setPage(0);setSearch('');}}>{label}</button>)}</nav>
     <input type="search" value={search} aria-label={t.search} placeholder={t.search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/>
-    <table><thead><tr>{[local('Date','تاریخ','نېټه'),local('Record','سند','ریکارډ'),t.totalAmount].map(label=><th key={label}>{label}</th>)}</tr></thead>
+    <table className="ui-table tone-blue strong-table"><thead><tr>{[local('Date','تاریخ','نېټه'),local('Record','سند','ریکارډ'),t.totalAmount].map(label=><th key={label}>{label}</th>)}</tr></thead>
     <tbody>{rows.slice(current*10,current*10+10).map(row=><tr key={row.id}><td>{row.date?.slice(0,10)}</td><td><strong>{row.name}</strong> {row.reference}</td><td>{money(row.amount)}</td></tr>)}</tbody></table>
     {!rows.length && <p>{t.noDataFound}</p>}
     {last>0 && <footer><button disabled={!current} onClick={()=>setPage(current-1)}>{local('Previous','قبلی','مخکینی')}</button> {current+1} / {last+1} <button disabled={current===last} onClick={()=>setPage(current+1)}>{local('Next','بعدی','بل')}</button></footer>}

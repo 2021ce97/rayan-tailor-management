@@ -803,7 +803,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
             </div>
 
             {/* Modal Body Form */}
-            <form onSubmit={handleSubmitNewSale} className="p-4 sm:p-6 space-y-4 overflow-y-auto">
+            <form onSubmit={handleSubmitNewSale} className="shop-form p-4 sm:p-6 space-y-4 overflow-y-auto">
               {saleError && (
                 <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-bold flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />

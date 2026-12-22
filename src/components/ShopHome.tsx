@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChartColumn, ClipboardList, Layers, Plus, Scissors, Settings2, ShoppingBag, Store, Users, Wallet, Receipt } from 'lucide-react';
+import { ArrowUpRight, ChartColumn, ClipboardList, LayoutDashboard, PackageCheck, Package, ScanSearch, Layers, Plus, Scissors, Settings2, ShoppingBag, Store, Users, Wallet, Receipt } from 'lucide-react';
 import type { Language } from '../types';
 import { translations } from '../translations/i18n';
 
@@ -10,11 +10,11 @@ export function ShopHome({language, name, onSelect}: {language: Language; name: 
   const reports = language === 'en' ? 'Reports' : language === 'fa' ? 'گزارش‌ها' : 'راپورونه';
   const delivery = language === 'en' ? 'Customer delivery' : language === 'fa' ? 'تحویل به مشتری' : 'پېرودونکي ته سپارل';
   const tiles = [
-    ['overview',language === 'en' ? 'Overview' : language === 'fa' ? 'مرور کلی' : 'ټولیزه کتنه',ChartColumn,'#164795'],
+    ['overview',language === 'en' ? 'Overview' : language === 'fa' ? 'خلاصه' : 'لنډیز',LayoutDashboard,'#164795'],
     ['new_order', t.newOrder, Plus, '#ab3f19'], ['dashboard', t.dashboard, ClipboardList, '#124e77'],
-    ['delivery', delivery, ShoppingBag, '#126055'], ['customers', t.customers, Users, '#096455'], ['fabrics', t.fabricInventory, Layers, '#604495'],
-    ['tracking',language === 'en' ? 'Track order' : language === 'fa' ? 'پیگیری سفارش' : 'فرمایش پلټل',ClipboardList,'#315887'],
-    ['products', t.products, ShoppingBag, '#a83d63'], ['sales_history', t.salesHistory, Receipt, '#15566c'],
+    ['delivery', delivery, PackageCheck, '#126055'], ['customers', t.customers, Users, '#096455'], ['fabrics', t.fabricInventory, Layers, '#604495'],
+    ['tracking',language === 'en' ? 'Track order' : language === 'fa' ? 'پیگیری سفارش' : 'فرمایش پلټل',ScanSearch,'#315887'],
+    ['products', t.products, Package, '#a83d63'], ['sales_history', t.salesHistory, Receipt, '#15566c'],
     ['expenses', t.expenses, Wallet, '#8b5318'], ['reports', reports, ChartColumn, '#3655a4'],
     ['settings', t.designAndSettings, Settings2, '#425468'],
   ] as const;

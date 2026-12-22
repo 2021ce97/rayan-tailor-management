@@ -1685,7 +1685,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
 
       {/* ================= TAB 4: SHOP PROFILE ================= */}
       {activeTab === 'shop' && (
-        <form onSubmit={handleSaveShopSettings} className="settings-section tone-sage bg-surface p-4 sm:p-6 rounded-2xl border border-line shadow-xs space-y-6">
+        <form onSubmit={handleSaveShopSettings} className="shop-form settings-section tone-sage bg-surface p-4 sm:p-6 rounded-2xl border border-line shadow-xs space-y-6">
           <div className="border-b border-line pb-3">
             <h3 className="font-bold text-sm text-ink">
               {t.shopProfile}

@@ -49,7 +49,6 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { printReceiptElement, downloadReceiptPdf } from '../services/printService';
-import { GroupPaymentModal } from '../components/GroupPaymentModal';
 
 export type SortOption = 'newest' | 'oldest' | 'delivery_asc' | 'delivery_desc';
 export type DashboardViewStream = 'orders' | 'retail' | 'all';
@@ -109,9 +108,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [visibleSaleCount, setVisibleSaleCount] = useState(20);
 
   // Quick Payment Modal State
-  const [paymentModalOrder, setPaymentModalOrder] = useState<Order | null>(null);
-  const [newPaidInput, setNewPaidInput] = useState<number>(0);
-  const [isGroupPaymentOpen, setIsGroupPaymentOpen] = useState(false);
 
   // Retail Receipt Print State in Dashboard
   const [activeRetailReceipt, setActiveRetailReceipt] = useState<ProductSale | null>(null);
@@ -345,28 +341,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   };
 
   // Payment update
-  const handleSavePaymentUpdate = async () => {
-    if (!paymentModalOrder) return;
-    const paid = Number(newPaidInput) || 0;
-    const total = Number(paymentModalOrder.totalAmount) || 0;
-    const balance = Math.max(0, total - paid);
 
-    const updated: Order = {
-      ...paymentModalOrder,
-      paidAmount: paid,
-      balanceAmount: balance,
-      paymentStatus: balance === 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid',
-    };
-
-    await storageService.saveOrderAsync(updated);
-    setPaymentModalOrder(null);
-    onOrderUpdated();
-  };
-
-  const openPaymentModal = (order: Order) => {
-    setPaymentModalOrder(order);
-    setNewPaidInput(order.paidAmount);
-  };
 
   const handleDeleteOrder = async (order: Order) => {
     if (window.confirm(`${t.confirmDelete} (${t.orderNumber}: ${order.orderNumber})`)) {
@@ -750,10 +725,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <option value="paid">{t.paid}</option>
                 <option value="balance">{t.balanceRemaining} ({t.partial})</option>
               </select>
-              <button type="button" onClick={() => setIsGroupPaymentOpen(true)} className="ui-button ui-button--primary flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-700 px-3 py-2 text-xs font-black text-white shadow-xs hover:bg-emerald-800">
-                <CreditCard className="h-3.5 w-3.5" />
-                {language === 'fa' ? 'پرداخت گروهی' : language === 'ps' ? 'ډله‌ییزه تادیه' : 'Group Payment'}
-              </button>
             </div>
           )}
 
@@ -1057,11 +1028,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             </td>
 
                             <td className="py-2.5 px-3 align-middle whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => openPaymentModal(order)}
-                                className="text-start hover:opacity-80 transition cursor-pointer"
-                              >
+                              <div>
                                 <div className="flex items-center gap-1.5 mb-0.5">
                                   <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                                     order.balanceAmount === 0
@@ -1081,7 +1048,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                     </span>
                                   )}
                                 </div>
-                              </button>
+                              </div>
                             </td>
 
                             <td className="py-2.5 px-3 align-middle text-end whitespace-nowrap">
@@ -1248,85 +1215,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
               )}
             </div>
           )}
-        </div>
-      )}
-
-      {/* Quick Payment Modal for Orders */}
-      {isGroupPaymentOpen && (
-        <GroupPaymentModal
-          orders={orders}
-          shopSettings={shopSettings}
-          language={language}
-          onClose={() => setIsGroupPaymentOpen(false)}
-          onSaved={onOrderUpdated}
-        />
-      )}
-
-      {paymentModalOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-surface w-full max-w-sm rounded-2xl p-5 shadow-2xl border border-stone-200 space-y-2.5">
-            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-              <h3 className="font-black text-sm text-ink flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-accent" />
-                <span>{t.paymentStatus} ({paymentModalOrder.orderNumber})</span>
-              </h3>
-              <button
-                onClick={() => setPaymentModalOrder(null)}
-                className="text-stone-400 hover:text-stone-600 p-1 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2 text-xs">
-              <div className="flex justify-between">
-                <span className="text-stone-500">{t.totalAmount}:</span>
-                <span className="font-mono font-bold">{paymentModalOrder.totalAmount} {currencySymbol}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-stone-500">{t.balanceRemaining}:</span>
-                <span className="font-mono font-bold text-rose-600">{paymentModalOrder.balanceAmount} {currencySymbol}</span>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-emerald-800 mb-1">
-                {t.paidAmount} ({currencySymbol})
-              </label>
-              <input
-                type="number"
-                value={newPaidInput}
-                onChange={e => setNewPaidInput(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-sm font-mono font-bold focus:outline-hidden focus:border-accent"
-              />
-              <div className="flex gap-2 mt-2">
-                <button
-                  type="button"
-                  onClick={() => setNewPaidInput(paymentModalOrder.totalAmount)}
-                  className="text-[11px] text-emerald-700 font-bold hover:underline cursor-pointer"
-                >
-                  {language === 'fa' ? 'تسویه کامل (پرداخت شد)' : 'Full Paid'}
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setPaymentModalOrder(null)}
-                className="ui-button ui-button--secondary px-3 py-2 bg-stone-100 hover:bg-stone-200 rounded-xl text-xs font-bold text-stone-700 cursor-pointer"
-              >
-                {t.cancel}
-              </button>
-              <button
-                type="button"
-                onClick={handleSavePaymentUpdate}
-                className="ui-button ui-button--primary px-4 py-2 bg-accent hover:bg-accent-hover rounded-xl text-xs font-black text-white cursor-pointer"
-              >
-                {t.save}
-              </button>
-            </div>
-          </div>
         </div>
       )}
 

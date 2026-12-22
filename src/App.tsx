@@ -1,3 +1,4 @@
+import { listOrderDrafts, removeOrderDraft, type OrderDraft } from './lib/orderDrafts';
 import React, { lazy, Suspense, useState, useEffect, useMemo } from 'react';
 import { 
   Order, 
@@ -87,6 +88,8 @@ export default function App() {
   const [dataLoading, setDataLoading] = useState(true);
   const [databaseError, setDatabaseError] = useState<string | null>(null);
 
+  const [activeDraft, setActiveDraft] = useState<OrderDraft>();
+  const [draftRevision, setDraftRevision] = useState(0);
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [prefilledCustomer, setPrefilledCustomer] = useState<Customer | null>(null);
   const [prefilledFabric, setPrefilledFabric] = useState<Fabric | null>(null);
@@ -292,6 +295,7 @@ export default function App() {
   const handleSelectNav = (tab: MainNavTab, subTab?: SettingsSubTab) => {
     window.scrollTo(0,0);
     if (tab === 'new_order') {
+      setActiveDraft(undefined);
       setEditingOrder(null);
       setPrefilledCustomer(null);
       setPrefilledFabric(null);
@@ -312,8 +316,10 @@ export default function App() {
       window.setTimeout(() => setNotification(null), 8000);
       throw error;
     }
+    if (currentUser) removeOrderDraft(currentUser.email, savedOrder.id);
     refreshOrders();
     setFabrics(storageService.getFabrics());
+    setActiveDraft(undefined);
     setEditingOrder(null);
     setPrefilledCustomer(null);
     setPrefilledFabric(null);
@@ -335,6 +341,7 @@ export default function App() {
 
   // Start New Blank Order
   const handleStartNewOrder = () => {
+    setActiveDraft(undefined);
     setEditingOrder(null);
     setPrefilledCustomer(null);
     setPrefilledFabric(null);
@@ -343,6 +350,7 @@ export default function App() {
 
   // Start New Order for a Specific Customer (prefilled measurements!)
   const handleNewOrderForCustomer = (customer: Customer) => {
+    setActiveDraft(undefined);
     setEditingOrder(null);
     setPrefilledCustomer(customer);
     setPrefilledFabric(null);
@@ -351,6 +359,7 @@ export default function App() {
 
   // Start New Order with a Selected Fabric from Fabric Inventory
   const handleNewOrderForFabric = (fabric: Fabric) => {
+    setActiveDraft(undefined);
     setEditingOrder(null);
     setPrefilledCustomer(null);
     setPrefilledFabric(fabric);
@@ -359,6 +368,7 @@ export default function App() {
 
   // Edit Order
   const handleEditOrder = (order: Order) => {
+    setActiveDraft(currentUser && listOrderDrafts(currentUser.email).find(draft => draft.orderId === order.id) || undefined);
     setEditingOrder(order);
     setPrefilledCustomer(null);
     setPrefilledFabric(null);
@@ -394,10 +404,12 @@ export default function App() {
     return <div className="min-h-screen grid place-items-center bg-canvas p-6"><div className="text-center"><div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-stone-200 border-t-teal-600" /><p className="font-bold text-stone-700">Loading data from Supabase…</p></div></div>;
   }
 
-  if (databaseError) {
+  if (databaseError && !listOrderDrafts(currentUser.email).length && currentTab !== 'new_order') {
     return <div className="min-h-screen grid place-items-center bg-canvas p-6"><div role="alert" className="w-full max-w-lg rounded-2xl border border-rose-200 bg-surface p-6 shadow-xl"><h1 className="text-xl font-black text-rose-800">Supabase connection error</h1><p className="mt-3 break-words text-sm text-stone-700">{databaseError}</p><button type="button" onClick={() => window.location.reload()} className="mt-5 rounded-xl bg-accent px-4 py-2.5 font-bold text-white">Retry</button></div></div>;
   }
 
+  const draftText = (en: string, fa: string, ps: string) => language === 'en' ? en : language === 'fa' ? fa : ps;
+  const unfinished = currentTab === 'home' || currentTab === 'dashboard' ? listOrderDrafts(currentUser.email) : [];
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col font-sans selection:bg-teal-400/30">
       {notification && <div role="status" className={`fixed inset-x-3 top-3 sm:left-auto sm:right-4 sm:top-4 z-[100] sm:max-w-md rounded-xl border px-4 py-3 text-sm font-bold shadow-xl ${notification.type === 'success' ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-rose-300 bg-rose-50 text-rose-800'}`}>{notification.message}</div>}
@@ -418,6 +430,27 @@ export default function App() {
 
         {/* Main Content View Container */}
         <main className="rayan-workspace flex-1 min-w-0 w-full max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-3 sm:py-5">
+          {databaseError && <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-amber-100 p-3 text-amber-950">
+            <span className="min-w-0 break-words">{databaseError}</span>
+            <button type="button" className="font-bold underline" onClick={() => window.location.reload()}>{draftText('Reconnect', 'اتصال دوباره', 'بیا نښلول')}</button>
+          </div>}
+          {unfinished.length > 0 && <section className="unfinished-bills" key={draftRevision} aria-label={draftText('Unfinished bills', 'بل‌های ناتمام', 'نیمګړي بلونه')}>
+            <h2>{draftText('Unfinished bills', 'بل‌های ناتمام', 'نیمګړي بلونه')} <span>{unfinished.length}</span></h2>
+            <ul>{unfinished.map(draft => <li key={draft.id}>
+              <div><strong>{[draft.values.orderNumber, draft.values.customerName].filter(Boolean).join(' · ') || draftText('New order', 'سفارش جدید', 'نوی فرمایش')}</strong>
+                <small>{new Date(draft.updatedAt).toLocaleString()}</small></div>
+              <button type="button" onClick={() => {
+                setEditingOrder(orders.find(order => order.id === draft.id) || null);
+                setPrefilledCustomer(null); setPrefilledFabric(null);
+                setActiveDraft(draft); setCurrentTab('new_order');
+              }}>{draftText('Resume', 'ادامه', 'دوام')}</button>
+              <button type="button" onClick={() => {
+                if (window.confirm(draftText('Discard this unfinished bill?', 'این بل ناتمام حذف شود؟', 'دا نیمګړی بل حذف شي؟')) && removeOrderDraft(currentUser.email, draft.id)) {
+                  setDraftRevision(revision => revision + 1);
+                }
+              }}>{draftText('Discard', 'حذف', 'حذف')}</button>
+            </li>)}</ul>
+          </section>}
           <Suspense fallback={<div className="grid min-h-[45vh] place-items-center"><div className="h-9 w-9 animate-spin rounded-full border-4 border-stone-200 border-t-teal-600" /></div>}>
           {currentTab === 'home' && <ShopHome language={language} name={currentUser.name} onSelect={handleSelectNav} />}
           {currentTab === 'tracking' && <PublicTrackingView language={language} records={orders} shopSettings={shopSettings} />}
@@ -440,6 +473,9 @@ export default function App() {
 
           {currentTab === 'new_order' && (
             <OrderForm
+              key={activeDraft?.id || editingOrder?.id || prefilledCustomer?.id || prefilledFabric?.id || currentUser.email}
+              draft={activeDraft}
+              draftOwner={currentUser.email}
               initialOrder={editingOrder}
               orders={orders}
               prefilledCustomer={prefilledCustomer}
@@ -450,6 +486,7 @@ export default function App() {
               language={language}
               onSave={handleSaveOrder}
               onCancel={() => {
+                setActiveDraft(undefined);
                 setEditingOrder(null);
                 setPrefilledCustomer(null);
                 setPrefilledFabric(null);
@@ -472,7 +509,6 @@ export default function App() {
             <ProductsView
               products={products}
               categories={productCategories}
-              sales={productSales}
               currencySymbol={currencySymbol}
               language={language}
               onAddProduct={handleAddProduct}
@@ -512,8 +548,6 @@ export default function App() {
           {currentTab === 'reports' && (
             <ReportsView
               orders={orders}
-              products={products}
-              fabrics={fabrics}
               productSales={productSales}
               expenses={expenses}
               shopSettings={shopSettings}

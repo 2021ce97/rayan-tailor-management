@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Product, ProductCategory, ProductSale, Language } from '../types';
+import { Product, ProductCategory, Language } from '../types';
 import { translations } from '../translations/i18n';
 import { storageService } from '../services/storage';
 import { searchText, textIncludes } from '../lib/search';
@@ -31,7 +31,6 @@ import {
 interface ProductsViewProps {
   products: Product[];
   categories: ProductCategory[];
-  sales: ProductSale[];
   currencySymbol: string;
   language: Language;
   onAddProduct: (product: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Product>;
@@ -44,7 +43,6 @@ interface ProductsViewProps {
 export const ProductsView: React.FC<ProductsViewProps> = ({
   products,
   categories,
-  sales,
   currencySymbol: propCurrencySymbol,
   language,
   onAddProduct,
@@ -60,18 +58,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'out_of_stock'>('all');
-  const [activeViewTab, setActiveViewTab] = useState<'inventory' | 'sales'>('inventory');
 
-  // Configurable Low Stock Threshold (default: 3 units)
-  const [lowStockThreshold, setLowStockThreshold] = useState<number>(() => storageService.getUiPreferences().productLowStockThreshold);
-
-  const handleUpdateThreshold = async (val: number) => {
-    const cleaned = Math.max(1, val);
-    try {
-      await storageService.saveUiPreferences({ ...storageService.getUiPreferences(), productLowStockThreshold: cleaned });
-      setLowStockThreshold(cleaned);
-    } catch (error) { alert(error instanceof Error ? error.message : String(error)); }
-  };
+  const lowStockThreshold = storageService.getUiPreferences().productLowStockThreshold;
 
   // Modals state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -93,28 +81,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [isAddingCategory, setIsAddingCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
 
-  // Calculations & Analytics
-  const summary = useMemo(() => {
-    const totalProducts = products.length;
-    const totalStock = products.reduce((sum, p) => sum + (Number(p.stockQuantity) || 0), 0);
-    const totalInventoryValue = products.reduce((sum, p) => sum + ((Number(p.purchasePrice) || 0) * (Number(p.stockQuantity) || 0)), 0);
-    const lowStockCount = products.filter(p => {
-      const s = Number(p.stockQuantity) || 0;
-      return s > 0 && s <= lowStockThreshold;
-    }).length;
-    
-    const totalSalesRevenue = sales.reduce((sum, s) => sum + (Number(s.totalAmount) || 0), 0);
-    const totalProfit = sales.reduce((sum, s) => sum + (Number(s.profit) || 0), 0);
-    
-    return {
-      totalProducts,
-      totalStock,
-      totalInventoryValue,
-      lowStockCount,
-      totalSalesRevenue,
-      totalProfit
-    };
-  }, [products, sales, lowStockThreshold]);
+  const lowStockCount = products.filter(({ stockQuantity }) => stockQuantity > 0 && stockQuantity <= lowStockThreshold).length;
 
   // Filtered products
   const filteredProducts = useMemo(() => {
@@ -255,30 +222,6 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
-          {/* View toggle (Inventory vs Sales Log) */}
-          <div className="flex items-center bg-stone-100 p-1 rounded-xl border border-stone-200 text-xs font-bold">
-            <button
-              onClick={() => setActiveViewTab('inventory')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                activeViewTab === 'inventory'
-                  ? 'bg-surface text-ink shadow-xs'
-                  : 'text-stone-700 hover:text-stone-900'
-              }`}
-            >
-              {t.products} ({products.length})
-            </button>
-            <button
-              onClick={() => setActiveViewTab('sales')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                activeViewTab === 'sales'
-                  ? 'bg-surface text-ink shadow-xs'
-                  : 'text-stone-700 hover:text-stone-900'
-              }`}
-            >
-              {t.salesHistory} ({sales.length})
-            </button>
-          </div>
-
           <button
             onClick={handleOpenAddModal}
             id="btn-add-new-product"
@@ -290,67 +233,6 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         </div>
       </div>
 
-      {/* Top 4 Summary Cards */}
-      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="ui-summary tone-blue bg-surface p-4 rounded-2xl border border-line shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-[11px] font-bold text-stone-700 block">
-              {language === 'fa' ? 'تعداد اجناس' : language === 'ps' ? 'د توکو شمیر' : 'Total Items'}
-            </span>
-            <span className="text-xl font-black text-ink font-mono mt-0.5 block">
-              {summary.totalProducts}
-            </span>
-          </div>
-          <div className="w-9 h-9 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-accent-hover">
-            <ShoppingBag className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="ui-summary tone-sage bg-surface p-4 rounded-2xl border border-line shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-[11px] font-bold text-stone-700 block">
-              {language === 'fa' ? 'موجودی کل' : language === 'ps' ? 'ټوله موجوده' : 'Stock in Store'}
-            </span>
-            <span className="text-xl font-black text-ink font-mono mt-0.5 block">
-              {summary.totalStock}
-            </span>
-          </div>
-          <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-            <Package className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="ui-summary tone-violet bg-surface p-4 rounded-2xl border border-line shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-[11px] font-bold text-stone-700 block">
-              {language === 'fa' ? 'سرمایه جنس گدام' : language === 'ps' ? 'د ګدام سرمایه' : 'Inventory Cost'}
-            </span>
-            <span className="text-xl font-black text-ink font-mono mt-0.5 block">
-              {summary.totalInventoryValue.toLocaleString('en-US')} <span className="text-xs font-normal text-stone-700">{currencySymbol}</span>
-            </span>
-          </div>
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
-            <DollarSign className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="ui-summary tone-clay bg-surface p-4 rounded-2xl border border-line shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-[11px] font-bold text-stone-700 block">
-              {language === 'fa' ? 'مجموع مفاد فروش' : language === 'ps' ? 'د پلور ټوله ګټه' : 'Total Sales Profit'}
-            </span>
-            <span className="text-xl font-black text-emerald-600 font-mono mt-0.5 block">
-              +{summary.totalProfit.toLocaleString('en-US')} <span className="text-xs font-normal text-stone-700">{currencySymbol}</span>
-            </span>
-          </div>
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
-            <TrendingUp className="w-5 h-5" />
-          </div>
-        </div>
-      </div>
-
-      {activeViewTab === 'inventory' ? (
-        <>
           {/* Category Chips Bar & Search */}
           <div className="bg-surface p-4 rounded-2xl border border-line shadow-xs space-y-3">
             {/* Search Input */}
@@ -475,23 +357,10 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                     }`}
                   >
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    <span>{t.lowStock} ({summary.lowStockCount})</span>
+                    <span>{t.lowStock} ({lowStockCount})</span>
                   </button>
                 </div>
 
-                {/* Configurable Low Stock Threshold Input */}
-                <div className="flex items-center gap-1.5 px-3 py-1 bg-teal-50/90 border border-teal-200 rounded-xl text-xs text-teal-900">
-                  <span className="text-[11px] font-bold">{t.lowStockThreshold || (language === 'fa' ? 'آستانه هشدار کمبود:' : 'Alert Threshold:')}</span>
-                  <input
-                    type="number"
-                    min="1"
-                    max="100"
-                    value={lowStockThreshold}
-                    onChange={e => handleUpdateThreshold(parseInt(e.target.value) || 1)}
-                    className="w-12 px-1 py-0.5 bg-surface border border-teal-300 rounded text-center text-xs font-bold font-mono text-stone-900"
-                  />
-                  <span className="text-[11px] font-medium">{t.units}</span>
-                </div>
               </div>
             </div>
           </div>
@@ -502,7 +371,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               <ShoppingBag className="w-12 h-12 text-stone-300 mx-auto mb-3" />
               <h3 className="font-extrabold text-stone-800 text-sm">{t.noProductsFound}</h3>
               <p className="text-xs text-stone-700 mt-1 max-w-sm mx-auto">
-                {language === 'fa' 
+                {language === 'fa'
                   ? 'هنوز جنسی در این کتگوری اضافه نگردیده است. با دکمه بالا جنس جدید اضافه کنید.'
                   : 'No products found. Use the Add Product button above to add Shoes, Watches, or Perfumes.'}
               </p>
@@ -514,7 +383,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               </button>
             </div>
           ) : (
-            <div className="ui-panel ui-data-list tone-violet bg-surface rounded-2xl border border-line shadow-xs overflow-hidden divide-y divide-stone-200">
+            <div className="ui-panel ui-data-list strong-list tone-violet bg-surface rounded-2xl border border-line shadow-xs overflow-hidden divide-y divide-stone-200">
               {/* Header Row for Large Screens */}
               <div className="ui-list-heading hidden lg:grid grid-cols-12 gap-3 px-5 py-3 bg-stone-50 text-[11px] font-bold text-stone-600 uppercase tracking-wider border-b border-stone-200">
                 <div className="col-span-3">
@@ -687,76 +556,6 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               })}
             </div>
           )}
-        </>
-      ) : (
-        /* Sales History View */
-        <div className="ui-panel tone-clay bg-surface rounded-2xl border border-line shadow-xs overflow-hidden">
-          <div className="p-4 border-b border-stone-100 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-emerald-600" />
-              <h3 className="font-extrabold text-sm text-ink">{t.salesHistory}</h3>
-            </div>
-            <span className="text-xs font-mono text-stone-700">
-              {sales.length} {language === 'fa' ? 'معامله ثبت شده' : 'Sales Records'}
-            </span>
-          </div>
-
-          {sales.length === 0 ? (
-            <div className="p-12 text-center text-stone-700 text-xs">
-              {language === 'fa' ? 'تاکنون هیچ فروشی ثبت نشده است.' : 'No sales recorded yet. Click Sell on any product to register a sale.'}
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="ui-table tone-clay w-full text-start text-xs">
-                <thead>
-                  <tr className="bg-stone-50 border-b border-stone-200 text-stone-600 font-bold uppercase text-[10px]">
-                    <th className="py-2.5 px-4 text-start">{t.date}</th>
-                    <th className="py-2.5 px-4 text-start">{t.product}</th>
-                    <th className="py-2.5 px-4 text-start">{t.quantity}</th>
-                    <th className="py-2.5 px-4 text-start">{t.purchasePrice}</th>
-                    <th className="py-2.5 px-4 text-start">{t.sellingPrice}</th>
-                    <th className="py-2.5 px-4 text-start">{t.totalAmount}</th>
-                    <th className="py-2.5 px-4 text-start">{t.profit}</th>
-                    <th className="py-2.5 px-4 text-start">{t.customer}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100">
-                  {sales.map(sale => (
-                    <tr key={sale.id} className="hover:bg-stone-50/60 transition">
-                      <td className="py-3 px-4 font-mono text-stone-700">
-                        {sale.saleDate ? sale.saleDate.slice(0, 10) : '—'}
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="font-bold text-ink block">{sale.productName}</span>
-                        <span className="text-[10px] text-stone-700">{sale.category}</span>
-                      </td>
-                      <td className="py-3 px-4 font-mono font-bold">
-                        {sale.quantity}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-stone-700">
-                        {sale.purchasePrice.toLocaleString('en-US')} {currencySymbol}
-                      </td>
-                      <td className="py-3 px-4 font-mono font-bold text-ink">
-                        {sale.sellingPrice.toLocaleString('en-US')} {currencySymbol}
-                      </td>
-                      <td className="py-3 px-4 font-mono font-black text-stone-900">
-                        {sale.totalAmount.toLocaleString('en-US')} {currencySymbol}
-                      </td>
-                      <td className="py-3 px-4 font-mono font-bold text-emerald-600">
-                        +{sale.profit.toLocaleString('en-US')} {currencySymbol}
-                      </td>
-                      <td className="py-3 px-4 text-stone-700">
-                        {sale.customerName || '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
-
       {/* MODAL 1: Add / Edit Product (CRITICAL: Strictly NO Selling Price field requested) */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto">
@@ -785,7 +584,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSaveProduct} className="p-4 sm:p-6 space-y-4 overflow-y-auto">
+            <form onSubmit={handleSaveProduct} className="shop-form p-4 sm:p-6 space-y-4 overflow-y-auto">
               {/* Product Name */}
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1">
@@ -900,16 +699,6 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                   placeholder="e.g. سایز 41 و 42، رنگ قهوه‌ای تیره..."
                   className="w-full px-3.5 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs font-medium focus:bg-surface focus:border-accent outline-hidden"
                 />
-              </div>
-
-              {/* Selling price reassurance notice */}
-              <div className="p-3 bg-teal-50/80 rounded-xl border border-teal-200 flex items-start gap-2.5 text-xs text-teal-900">
-                <Sparkles className="w-4 h-4 text-accent-hover shrink-0 mt-0.5" />
-                <p>
-                  {language === 'fa'
-                    ? 'طبق خواسته شما، قیمت فروش در این مرحله درج نمی‌شود. هنگام فروش هر جنس، قیمت فروش را دلخواه خود تعیین می‌نمایید.'
-                    : 'Selling price is not fixed here. You will set the exact selling price at the time of each sale.'}
-                </p>
               </div>
 
               {/* Modal Buttons */}

@@ -159,7 +159,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
     const q = searchTerm.trim().toLowerCase();
     const matchesCustomerType = (cust: Customer) => {
       if (customerTypeFilter === 'all') return true;
-      const hasTailoringOrders = orders.some(order => order.customerId === cust.id || order.customerPhone === cust.phone);
+      const hasTailoringOrders = orders.some(order => order.customerId === cust.id || Boolean(cust.phone && order.customerPhone === cust.phone));
       const hasProductSales = productSales.some(sale =>
         sale.customerId === cust.id ||
         (sale.customerPhone && cust.phone && sale.customerPhone === cust.phone) ||
@@ -187,19 +187,10 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
     });
   }, [allCustomers, orders, productSales, searchTerm, customerTypeFilter]);
 
-  const customerCounts = useMemo(() => ({
-    tailoring: allCustomers.filter(customer => orders.some(order => order.customerId === customer.id || order.customerPhone === customer.phone)).length,
-    products: allCustomers.filter(customer => productSales.some(sale =>
-      sale.customerId === customer.id ||
-      (sale.customerPhone && customer.phone && sale.customerPhone === customer.phone) ||
-      (sale.customerName && customer.name && searchText(sale.customerName.trim()) === searchText(customer.name.trim()))
-    )).length,
-  }), [allCustomers, orders, productSales]);
-
   // Customer orders
   const activeCustomerOrders = useMemo(() => {
     if (!activeCustomer) return [];
-    return orders.filter(o => o.customerId === activeCustomer.id || o.customerPhone === activeCustomer.phone);
+    return orders.filter(o => o.customerId === activeCustomer.id || Boolean(activeCustomer.phone && o.customerPhone === activeCustomer.phone));
   }, [orders, activeCustomer]);
 
   const measurementGarments = useMemo(() => {
@@ -378,12 +369,6 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 min-[430px]:grid-cols-3 gap-3">
-        <div className="ui-summary tone-blue rounded-2xl border border-stone-200 bg-surface p-4"><div className="flex items-center gap-2 text-stone-500 text-xs font-bold"><Users className="w-4 h-4" /> {language === 'fa' ? 'همه مشتریان' : language === 'ps' ? 'ټول پېرودونکي' : 'All customers'}</div><p className="mt-2 text-2xl font-black text-stone-900">{allCustomers.length}</p></div>
-        <div className="ui-summary tone-sage rounded-2xl border border-teal-200 bg-teal-50/60 p-4"><div className="flex items-center gap-2 text-teal-800 text-xs font-bold"><Scissors className="w-4 h-4" /> {language === 'fa' ? 'مشتریان خیاطی' : language === 'ps' ? 'د خیاطۍ پېرودونکي' : 'Tailoring customers'}</div><p className="mt-2 text-2xl font-black text-teal-900">{customerCounts.tailoring}</p></div>
-        <div className="ui-summary tone-violet rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4"><div className="flex items-center gap-2 text-emerald-800 text-xs font-bold"><ShoppingBag className="w-4 h-4" /> {language === 'fa' ? 'مشتریان محصولات' : language === 'ps' ? 'د محصولاتو پېرودونکي' : 'Product customers'}</div><p className="mt-2 text-2xl font-black text-emerald-900">{customerCounts.products}</p></div>
-      </div>
-
       {/* Main 2-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* LEFT COLUMN: Customer Search & List (5 Cols) */}
@@ -411,95 +396,48 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
             <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-xl mt-3 text-[11px] font-bold">
               <button
                 type="button"
-                onClick={() => setCustomerTypeFilter('all')}
+                aria-pressed={customerTypeFilter === 'all'}
+                onClick={() => { setCustomerTypeFilter('all'); setActiveCustomer(null); }}
                 className={`flex-1 px-2.5 py-1.5 rounded-lg cursor-pointer ${customerTypeFilter === 'all' ? 'bg-surface text-ink shadow-xs' : 'text-stone-600'}`}
               >
-                {language === 'fa' ? 'همه' : 'All'}
+                {t.all}
               </button>
               <button
                 type="button"
-                onClick={() => setCustomerTypeFilter('tailoring')}
+                aria-pressed={customerTypeFilter === 'tailoring'}
+                onClick={() => { setCustomerTypeFilter('tailoring'); setActiveCustomer(null); }}
                 className={`flex-1 px-2.5 py-1.5 rounded-lg cursor-pointer flex items-center justify-center gap-1 ${customerTypeFilter === 'tailoring' ? 'bg-surface text-ink shadow-xs' : 'text-stone-600'}`}
               >
                 <Scissors className="w-3 h-3 text-accent" />
-                <span>{language === 'fa' ? 'خیاطی' : 'Tailoring'}</span>
+                <span>{language === 'fa' ? 'خیاطی' : language === 'ps' ? 'خیاطي' : 'Tailoring'}</span>
               </button>
               <button
                 type="button"
-                onClick={() => setCustomerTypeFilter('products')}
+                aria-pressed={customerTypeFilter === 'products'}
+                onClick={() => { setCustomerTypeFilter('products'); setActiveCustomer(null); }}
                 className={`flex-1 px-2.5 py-1.5 rounded-lg cursor-pointer flex items-center justify-center gap-1 ${customerTypeFilter === 'products' ? 'bg-surface text-ink shadow-xs' : 'text-stone-600'}`}
               >
                 <ShoppingBag className="w-3 h-3 text-emerald-600" />
-                <span>{language === 'fa' ? 'محصولات' : 'Products'}</span>
+                <span>{t.products}</span>
               </button>
             </div>
           </div>
 
-          {/* Customers Cards List */}
-          <div className="space-y-2 max-h-[640px] overflow-y-auto pr-1">
-            {filteredCustomers.length === 0 ? (
-              <div className="bg-surface p-8 text-center rounded-2xl border border-line text-xs text-muted">
-                {t.noDataFound}
-              </div>
-            ) : (
-              filteredCustomers.map(cust => {
-                const isSelected = activeCustomer?.id === cust.id;
-                const custOrders = orders.filter(o => o.customerId === cust.id || o.customerPhone === cust.phone);
-
-                return (
-                  <div
-                    key={cust.id}
-                    onClick={() => {
-                      setActiveCustomer(cust);
-                      const customerGarmentTypes = orders
-                        .filter(order => order.customerId === cust.id || order.customerPhone === cust.phone)
-                        .map(order => order.garmentType)
-                        .filter(Boolean);
-                      setSelectedMeasurementGarment(customerGarmentTypes[0] || cust.preferredGarmentType || '');
-                    }}
-                    className={`customer-record p-4 rounded-2xl border transition cursor-pointer flex items-center justify-between gap-3 ${
-                      isSelected
-                        ? 'bg-surface-muted border-accent shadow-xs ring-1 ring-accent'
-                        : 'bg-surface border-line hover:bg-surface-muted/60 shadow-2xs'
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-bold text-sm text-ink truncate">{cust.name}</h3>
-                        {cust.preferredGarmentType && (
-                          <span className="text-[9px] bg-surface-muted text-muted px-2 py-0.5 rounded-md font-medium border border-line">
-                            {cust.preferredGarmentType}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-3 text-xs text-muted mt-1 font-mono">
-                        <span className="flex items-center gap-1">
-                          <Phone className="w-3 h-3 text-stone-400" />
-                          <span>{cust.phone || '---'}</span>
-                        </span>
-                        <span>•</span>
-                        <span>{custOrders.length} {language === 'fa' ? 'سفارش' : 'Orders'}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onNewOrderForCustomer(cust);
-                        }}
-                        className="ui-icon-button p-1.5 text-white bg-accent hover:bg-accent-hover rounded-lg transition shadow-2xs cursor-pointer"
-                        title={t.createNewOrderForCustomer}
-                      >
-                        <Scissors className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })
-            )}
+          <div className="directory-table">
+            <table className="ui-table tone-sage strong-table">
+              <thead><tr><th scope="col">{t.customer}</th><th scope="col">{t.contactNumber}</th><th scope="col">{t.actions}</th></tr></thead>
+              <tbody>{filteredCustomers.map(customer => <tr key={customer.id} data-selected={activeCustomer?.id === customer.id}>
+                <th scope="row"><button type="button" aria-pressed={activeCustomer?.id === customer.id} onClick={() => {
+                  setActiveCustomer(customer);
+                  const latest = orders.find(order => order.customerId === customer.id || Boolean(customer.phone && order.customerPhone === customer.phone));
+                  setSelectedMeasurementGarment(latest?.garmentType || customer.preferredGarmentType || '');
+                }}>{customer.name}</button></th>
+                <td><bdi>{normalizeDigits(customer.phone) || '—'}</bdi></td>
+                <td><button type="button" className="directory-new" aria-label={t.createNewOrderForCustomer} title={t.createNewOrderForCustomer}
+                  onClick={() => onNewOrderForCustomer(customer)}><Scissors size={16}/></button></td>
+              </tr>)}</tbody>
+            </table>
+            {!filteredCustomers.length && <p className="p-4">{t.noDataFound}</p>}
           </div>
         </div>
 
@@ -873,7 +811,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       {/* Add / Edit Customer Modal */}
       {isEditingModalOpen && editingCustomer && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-surface rounded-2xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-line space-y-4 max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] overflow-y-auto">
+          <div className="shop-form bg-surface rounded-2xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-line space-y-4 max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <div className="flex items-center gap-2">
                 <span className="w-1.5 h-4 bg-accent rounded-full inline-block" />

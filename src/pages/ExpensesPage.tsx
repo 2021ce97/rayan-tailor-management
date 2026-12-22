@@ -1,4 +1,3 @@
-import { shopFinances } from '../lib/finance';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Expense, ExpenseCategory, ShopSettings, Language, Order, ProductSale } from '../types';
 import { translations } from '../translations/i18n';
@@ -279,18 +278,6 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     return { total, thisMonth, today, average, count: expenses.length };
   }, [expenses]);
 
-  // Shop Cash Inflows vs Total Expenses -> Net Cash Balance
-  const financialTotals = useMemo(() => {
-    const {tailorCollected:ordersCollected,retailCollected,totalShopCollected:totalInflows,totalShopExpenses:totalExpenses,totalShopNetCash:netCashBalance} = shopFinances(orders ?? [],productSales ?? [],expenses);
-    return {
-      ordersCollected,
-      retailCollected,
-      totalInflows,
-      totalExpenses,
-      netCashBalance,
-    };
-  }, [orders, productSales, expenses]);
-
   // Export to CSV
   const handleExportCsv = () => {
     if (expenses.length === 0) return;
@@ -385,39 +372,6 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
         </div>
       )}
 
-      {/* Net Cash Balance & Money Adjustment Hub */}
-      <div className="bg-stone-900 text-white p-4 sm:p-5 rounded-2xl border border-stone-800 shadow-md">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs font-bold text-accent-soft">
-              <Sparkles className="w-4 h-4 text-accent-soft" />
-              <span>{t.netShopBalance}</span>
-
-            </div>
-            <div className="text-2xl sm:text-3xl font-black font-mono text-emerald-200 tracking-tight">
-              {financialTotals.netCashBalance.toLocaleString('en-US')} <span className="text-xs font-bold text-stone-300">{currencySymbol}</span>
-            </div>
-
-          </div>
-
-          <div className="flex items-center gap-3 bg-stone-950/60 border border-stone-800/80 p-3 rounded-xl shrink-0">
-            <div className="text-start">
-              <div className="text-[10px] font-bold text-stone-300 uppercase tracking-wider">{t.totalInflows}</div>
-              <div className="text-sm font-bold font-mono text-stone-200">
-                +{financialTotals.totalInflows.toLocaleString('en-US')} <span className="text-[10px] text-stone-300">{currencySymbol}</span>
-              </div>
-            </div>
-            <div className="text-stone-600 font-bold">−</div>
-            <div className="text-start">
-              <div className="text-[10px] font-bold text-rose-200 uppercase tracking-wider">{t.totalExpenses}</div>
-              <div className="text-sm font-bold font-mono text-rose-200">
-                -{financialTotals.totalExpenses.toLocaleString('en-US')} <span className="text-[10px] text-rose-200">{currencySymbol}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
       <dl className="shop-statline">{[[t.totalExpenses,stats.total],[t.thisMonthExpenses,stats.thisMonth],[t.todayExpenses,stats.today],[t.averageExpense,stats.average]].map(([label,value]) =>
         <div key={label}><dt>{label}</dt><dd>{Number(value).toLocaleString('en-US')} {currencySymbol}</dd></div>)}</dl>
       {/* Filter and Search Bar */}
@@ -468,21 +422,6 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               <option value="transport">{CATEGORY_ICONS.transport} {t.categoryTransport}</option>
               <option value="marketing">{CATEGORY_ICONS.marketing} {t.categoryMarketing}</option>
               <option value="other">{CATEGORY_ICONS.other} {t.categoryOther}</option>
-            </select>
-          </div>
-
-          {/* Spender (Person) Filter */}
-          <div className="w-full md:w-48">
-            <select
-              aria-label={t.spentBy}
-              value={selectedPerson}
-              onChange={e => setSelectedPerson(e.target.value)}
-              className="w-full text-xs font-bold bg-stone-50 border border-stone-200 rounded-xl px-3 py-2.5 text-stone-800 outline-none focus:border-teal-400 focus:bg-surface cursor-pointer"
-            >
-              <option value="all">👤 {t.all} ({t.spentBy})</option>
-              {existingPersons.map(p => (
-                <option key={p} value={p}>{p}</option>
-              ))}
             </select>
           </div>
 
@@ -559,7 +498,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       </div>
 
       {/* Main Expenses List: Mobile Cards + Desktop Table */}
-      <div className="ui-panel ui-data-list tone-clay bg-surface rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+      <div className="ui-panel ui-data-list strong-list tone-clay bg-surface rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
         {filteredExpenses.length === 0 ? (
           <div className="py-16 text-center px-4">
             <div className="w-16 h-16 rounded-full bg-stone-100 text-stone-400 mx-auto flex items-center justify-center mb-3">
@@ -587,7 +526,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           <>
             {/* Desktop Table View */}
             <div className="hidden md:block overflow-x-auto">
-              <table className="ui-table tone-clay w-full min-w-[850px] text-start text-xs border-collapse">
+              <table className="ui-table strong-table tone-clay w-full min-w-[850px] text-start text-xs border-collapse">
                 <thead>
                   <tr className="bg-stone-50 border-b border-stone-200 text-stone-600 font-bold">
                     <th className="py-3 px-4 text-start">
@@ -803,7 +742,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSaveForm} className="p-5 space-y-4">
+            <form onSubmit={handleSaveForm} className="shop-form p-5 space-y-4">
               {/* Title */}
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1">

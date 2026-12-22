@@ -12,22 +12,45 @@ export default function DeliveryPage({orders, language, currency, onUpdated}: {
   const t = translations[language];
   const local = (en: string, fa: string, ps: string) => language === 'en' ? en : language === 'fa' ? fa : ps;
   const [query,setQuery] = useState('');
+  const [page,setPage] = useState(1);
   const [id,setId] = useState('');
   const [amount,setAmount] = useState('');
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState('');
   const order = orders.find(row => row.id === id);
-  const matches = orders.filter(row => [row.orderNumber,row.customerName,row.customerPhone].some(value => textIncludes(value || '',query))).slice(0,20);
+  const matches = orders.filter(row => [row.orderNumber,row.customerName,row.customerPhone].some(value => textIncludes(value || '',query))).sort((first, second) => {
+    const priority = { ready: 0, in_progress: 1, pending: 2, delivered: 3 };
+    return priority[first.status] - priority[second.status] || (second.orderDate || '').localeCompare(first.orderDate || '');
+  });
+  const statusLabel = {
+    pending: t.statusPending, in_progress: t.statusInProgress, ready: t.statusReady, delivered: t.statusDelivered,
+  };
+  const pageCount = Math.max(1, Math.ceil(matches.length / 12));
+  const currentPage = Math.min(page, pageCount);
   const paymentLabel = local('Payment received','پرداخت جدید','نوې ورکړه');
   const title = local('Customer delivery','تحویل به مشتری','پېرودونکي ته سپارل');
   return <section className="rayan-delivery">
     <h1><PackageCheck/>{title}</h1>
     <label>{t.search}<input type="search" value={query} placeholder={t.searchCustomersPlaceholder} disabled={busy}
-      onChange={event => {setQuery(event.target.value); setId(''); setAmount(''); setMessage('');}}/></label>
-    {!order && <div className="delivery-list">{matches.map(row => <button key={row.id} onClick={() => {setId(row.id); setMessage('');}}>
-      <strong>{normalizeDigits(row.orderNumber)}</strong><span>{row.customerName}</span><span>{normalizeDigits(row.customerPhone)}</span>
-    </button>)}{!matches.length && <p>{local('No matching orders','سفارشی یافت نشد','فرمایش ونه موندل شو')}</p>}</div>}
-    {order && <form onSubmit={async event => {
+      onChange={event => {setQuery(event.target.value); setPage(1); setId(''); setAmount(''); setMessage('');}}/></label>
+    {!order && <>
+      <ul className="delivery-orders">
+        {matches.slice((currentPage - 1) * 12, currentPage * 12).map(row => <li key={row.id}>
+          <button type="button" onClick={() => { setId(row.id); setMessage(''); }}>
+            <span><strong>{row.customerName}</strong><small>#{normalizeDigits(row.orderNumber)} · <bdi>{normalizeDigits(row.customerPhone)}</bdi></small></span>
+            <span><strong>{statusLabel[row.status]}</strong><small><bdi>{row.deliveryDate?.slice(0, 10)}</bdi></small></span>
+            <span><small>{t.balanceRemaining}</small><strong>{row.balanceAmount.toLocaleString()} {currency}</strong></span>
+          </button>
+        </li>)}
+      </ul>
+      {!matches.length && <p>{t.noDataFound}</p>}
+      {pageCount > 1 && <div className="delivery-actions">
+        <button type="button" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>{local('Previous','قبلی','مخکینی')}</button>
+        <span>{currentPage} / {pageCount}</span>
+        <button type="button" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>{local('Next','بعدی','بل')}</button>
+      </div>}
+    </>}
+    {order && <form className="shop-form" onSubmit={async event => {
       event.preventDefault();
       if (busy) return;
       setBusy(true); setMessage('');

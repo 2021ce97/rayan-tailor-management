@@ -21,3 +21,7 @@
 ## Operations;;;;
 
 Apply the order-cost migration before deploying this client. Enter both costs per order, including explicit zeros, or leave both blank for the historical 30% estimate. Avoid counting the same direct cost again as an operating expense. Run `npm test` with Node 22.13 or later. See [database recovery and load measurements](docs/database-recovery.md).
+
+### Demo records
+
+For a disposable demo Supabase project, run [supabase/demo_seed.sql](supabase/demo_seed.sql) in the SQL Editor after setup and the migrations. Reload the app as a staff user. The seed adds tailoring orders at four stages, customers, fabric stock with two linked tailoring orders, watches and perfume with sales, and expenses. Rerunning it preserves existing seed rows. Dates are relative to the first run.

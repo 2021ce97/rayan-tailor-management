@@ -1,5 +1,6 @@
+import { type OrderDraft, storeOrderDraft } from '../lib/orderDrafts';
 import { MeasurementGuide } from './MeasurementGuide';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   Order, 
   OrderItem,
@@ -8,7 +9,6 @@ import {
   DesignCategory, 
   ShopSettings, 
   Language, 
-  OrderStatus,
   PaymentStatus,
   Fabric,
   GarmentTypeConfig
@@ -43,6 +43,8 @@ import {
 } from 'lucide-react';
 
 interface OrderFormProps {
+  draft?: OrderDraft;
+  draftOwner: string;
   initialOrder?: Order | null;
   orders: Order[];
   prefilledCustomer?: Customer | null;
@@ -59,6 +61,8 @@ const normalizedPhoneDigits = (value: unknown): string =>
   normalizeDigits(value).replace(/\D/g, '');
 
 export const OrderForm: React.FC<OrderFormProps> = ({
+  draft,
+  draftOwner,
   initialOrder,
   orders,
   prefilledCustomer,
@@ -80,18 +84,18 @@ export const OrderForm: React.FC<OrderFormProps> = ({
   const [garmentTypes] = useState<GarmentTypeConfig[]>(() => storageService.getGarmentTypes());
 
   // Form State
-  const [orderNumber, setOrderNumber] = useState<string>(initialOrder?.orderNumber || '');
-  const [customerName, setCustomerName] = useState<string>(
-    initialOrder?.customerName || prefilledCustomer?.name || ''
+  const [orderNumber, setOrderNumber] = useState<string>(draft?.values.orderNumber ?? (initialOrder?.orderNumber || ''));
+  const [customerName, setCustomerName] = useState<string>(draft?.values.customerName ??
+    (initialOrder?.customerName || prefilledCustomer?.name || '')
   );
-  const [customerPhone, setCustomerPhone] = useState<string>(
-    initialOrder?.customerPhone || prefilledCustomer?.phone || ''
+  const [customerPhone, setCustomerPhone] = useState<string>(draft?.values.customerPhone ??
+    (initialOrder?.customerPhone || prefilledCustomer?.phone || '')
   );
-  const [customerWhatsApp, setCustomerWhatsApp] = useState<string>(
-    initialOrder?.customerWhatsApp || prefilledCustomer?.whatsapp || ''
+  const [customerWhatsApp, setCustomerWhatsApp] = useState<string>(draft?.values.customerWhatsApp ??
+    (initialOrder?.customerWhatsApp || prefilledCustomer?.whatsapp || '')
   );
-  const [customerId, setCustomerId] = useState<string>(
-    initialOrder?.customerId || prefilledCustomer?.id || ''
+  const [customerId, setCustomerId] = useState<string>(draft?.values.customerId ??
+    (initialOrder?.customerId || prefilledCustomer?.id || '')
   );
 
   // Selected Garment Type State
@@ -116,8 +120,9 @@ export const OrderForm: React.FC<OrderFormProps> = ({
     return 'پیراهن و تنبان (Perahan Tunban)';
   };
 
-  const [garmentType, setGarmentType] = useState<string>(defaultGarmentName);
+  const [garmentType, setGarmentType] = useState<string>(() => draft?.values.garmentType ?? defaultGarmentName());
   const [garmentSelections, setGarmentSelections] = useState<Array<Pick<OrderItem, 'id' | 'garmentType' | 'quantity'>>>(() => {
+    if (draft) return draft.values.garmentSelections;
     if (initialOrder?.items?.length) {
       return initialOrder.items.map((item, index) => {
         const config = garmentTypes.find(g =>
@@ -138,56 +143,61 @@ export const OrderForm: React.FC<OrderFormProps> = ({
   });
 
   // Fabric Inventory Selection State
-  const [isCustomerFabric, setIsCustomerFabric] = useState<boolean>(
+  const [isCustomerFabric, setIsCustomerFabric] = useState<boolean>(draft?.values.isCustomerFabric ??
     initialOrder?.isCustomerFabric ?? (!prefilledFabric && !initialOrder?.fabricId)
   );
-  const [selectedFabricId, setSelectedFabricId] = useState<string>(
-    initialOrder?.fabricId || prefilledFabric?.id || ''
+  const [selectedFabricId, setSelectedFabricId] = useState<string>(draft?.values.selectedFabricId ??
+    (initialOrder?.fabricId || prefilledFabric?.id || '')
   );
   const selectedFabric = fabricsList.find(f => f.id === selectedFabricId);
-  const [fabricName, setFabricName] = useState<string>(
-    initialOrder?.fabricName || prefilledFabric?.name || ''
+  const [fabricName, setFabricName] = useState<string>(draft?.values.fabricName ??
+    (initialOrder?.fabricName || prefilledFabric?.name || '')
   );
-  const [fabricColor, setFabricColor] = useState<string>(
-    initialOrder?.fabricColor || prefilledFabric?.color || ''
+  const [fabricColor, setFabricColor] = useState<string>(draft?.values.fabricColor ??
+    (initialOrder?.fabricColor || prefilledFabric?.color || '')
   );
-  const [fabricMeters, setFabricMeters] = useState<number>(
-    initialOrder?.fabricMeters || 4
+  const [fabricMeters, setFabricMeters] = useState<number>(draft?.values.fabricMeters ??
+    (initialOrder?.fabricMeters ?? (prefilledFabric ? Math.min(4, prefilledFabric.stockMeters) : 4))
   );
 
   const [focusedField, setFocusedField] = useState<string>();
   // Measurements
-  const [measurements, setMeasurements] = useState<Record<string, string | number>>(
-    initialOrder?.measurements || prefilledCustomer?.standardMeasurements || {}
+  const [measurements, setMeasurements] = useState<Record<string, string | number>>(draft?.values.measurements ??
+    (initialOrder?.measurements || prefilledCustomer?.standardMeasurements || {})
   );
 
   // Design Selections
-  const [designSelections, setDesignSelections] = useState<Record<string, string>>(
-    initialOrder?.designSelections || {}
+  const [designSelections, setDesignSelections] = useState<Record<string, string>>(draft?.values.designSelections ??
+    (initialOrder?.designSelections || {})
   );
 
   // Notes & Storage Location
-  const [specialInstructions, setSpecialInstructions] = useState<string>(
-    initialOrder?.specialInstructions || ''
+  const [specialInstructions, setSpecialInstructions] = useState<string>(draft?.values.specialInstructions ??
+    (initialOrder?.specialInstructions || '')
   );
-  const [cabinetSlot, setCabinetSlot] = useState<string>(
-    initialOrder?.cabinetSlot || ''
+  const [deliveryDate, setDeliveryDate] = useState<string>(draft?.values.deliveryDate ??
+    (initialOrder?.deliveryDate || new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10))
   );
-
-  // Order Status & Dates
-  const [status, setStatus] = useState<OrderStatus>(initialOrder?.status || 'pending');
-  const [deliveryDate, setDeliveryDate] = useState<string>(
-    initialOrder?.deliveryDate || new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10)
-  );
-  const [orderDate] = useState<string>(
-    initialOrder?.orderDate || new Date().toISOString().slice(0, 10)
+  const [orderDate] = useState<string>(draft?.values.orderDate ??
+    (initialOrder?.orderDate || new Date().toISOString().slice(0, 10))
   );
 
   // Pricing
-  const [materialCost,setMaterialCost] = useState(String(initialOrder?.materialCost ?? ''));
-  const [laborCost,setLaborCost] = useState(String(initialOrder?.laborCost ?? ''));
-  const [totalAmount, setTotalAmount] = useState<number>(initialOrder?.totalAmount ?? 0);
-  const [paidAmount, setPaidAmount] = useState<number>(initialOrder?.paidAmount ?? 0);
+  const [totalAmount, setTotalAmount] = useState<number>(draft?.values.totalAmount ?? initialOrder?.totalAmount ?? (prefilledFabric ? Math.round(prefilledFabric.pricePerMeter * fabricMeters) : 0));
+  const [paidAmount, setPaidAmount] = useState<number>(draft?.values.paidAmount ?? initialOrder?.paidAmount ?? 0);
+
+  const [draftId] = useState(() => draft?.id || initialOrder?.id || 'ord_' + crypto.randomUUID());
+  const values = { orderNumber, customerName, customerPhone, customerWhatsApp, customerId, garmentType, garmentSelections, isCustomerFabric, selectedFabricId, fabricName, fabricColor, fabricMeters, measurements, designSelections, specialInstructions, deliveryDate, orderDate, totalAmount, paidAmount };
+  const initialValues = useRef(JSON.stringify(values));
+  const hasDraft = useRef(Boolean(draft));
+  const [draftError, setDraftError] = useState(false);
+  useEffect(() => {
+    if (!hasDraft.current && JSON.stringify(values) === initialValues.current) return;
+    hasDraft.current = true;
+    setDraftError(!storeOrderDraft(draftOwner, {
+      id: draftId, orderId: initialOrder?.id, updatedAt: new Date().toISOString(), values,
+    }));
+  }, [draft, draftId, draftOwner, initialOrder, orderNumber, customerName, customerPhone, customerWhatsApp, customerId, garmentType, garmentSelections, isCustomerFabric, selectedFabricId, fabricName, fabricColor, fabricMeters, measurements, designSelections, specialInstructions, deliveryDate, orderDate, totalAmount, paidAmount]);
 
   const balanceAmount = Math.max(0, totalAmount - paidAmount);
   const paymentStatus: PaymentStatus = totalAmount <= 0 ? 'unpaid' : balanceAmount <= 0 ? 'paid' : paidAmount > 0 ? 'partial' : 'unpaid';
@@ -343,10 +353,6 @@ export const OrderForm: React.FC<OrderFormProps> = ({
 
   // Save handler
   const handleSave = async () => {
-    if (Boolean(materialCost) !== Boolean(laborCost) || [materialCost,laborCost].some(v=>!Number.isFinite(Number(v)) || Number(v)<0)) {
-      setSaveError(language === 'en' ? 'Enter both costs or leave both blank.' : language === 'fa' ? 'هر دو هزینه را وارد کنید یا هر دو را خالی بگذارید.' : 'دواړه لګښتونه ولیکئ یا دواړه تش پرېږدئ.');
-      return;
-    }
     if (!normalizedOrderNumber) {
       setSaveError(language === 'fa' ? 'لطفاً شماره سفارش را وارد نمایید' : language === 'ps' ? 'مهرباني وکړئ د فرمایش شمېره ولیکئ' : 'Please enter an order number');
       return;
@@ -360,6 +366,10 @@ export const OrderForm: React.FC<OrderFormProps> = ({
       return;
     }
 
+    if (!Number.isFinite(totalAmount) || !Number.isFinite(paidAmount) || totalAmount < 0 || paidAmount < 0 || paidAmount > totalAmount) {
+      setSaveError(language === 'en' ? 'Enter valid amounts. Paid cannot exceed the total.' : language === 'fa' ? 'مبلغ پرداختی نباید از مبلغ کل بیشتر باشد.' : 'ورکړه باید له ټول مبلغ څخه زیاته نه وي.');
+      return;
+    }
     setIsSaving(true);
     setSaveError('');
     try {
@@ -393,9 +403,9 @@ export const OrderForm: React.FC<OrderFormProps> = ({
       });
       const garmentSummary = savedItems.map(item => item.garmentType).join(' + ');
       const orderData: Order = {
-        id: initialOrder?.id || 'ord_' + crypto.randomUUID(),
+        id: draftId,
         orderNumber: normalizedOrderNumber,
-        customerId: customerId || 'cust_' + Date.now(),
+        customerId: customerId || 'cust_' + draftId,
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
         customerWhatsApp: customerWhatsApp.trim() || customerPhone.trim(),
@@ -409,15 +419,17 @@ export const OrderForm: React.FC<OrderFormProps> = ({
         measurements,
         designSelections,
         specialInstructions,
-        cabinetSlot: cabinetSlot.trim() || undefined,
+        cabinetSlot: initialOrder?.cabinetSlot,
         items: savedItems,
-        materialCost: materialCost === '' ? null : Number(materialCost),
-        laborCost: laborCost === '' ? null : Number(laborCost),
+        materialCost: initialOrder?.materialCost ?? null,
+        laborCost: initialOrder?.laborCost ?? null,
         totalAmount: Number(totalAmount) || 0,
         paidAmount: Number(paidAmount) || 0,
         balanceAmount,
         paymentStatus,
-        status,
+        status: initialOrder?.status || 'pending',
+        completedDate: initialOrder?.completedDate,
+        deliveredDate: initialOrder?.deliveredDate,
         orderDate,
         deliveryDate,
         createdAt: initialOrder?.createdAt || new Date().toISOString(),
@@ -435,6 +447,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
 
   return (
     <div className="max-w-7xl min-w-0 mx-auto pb-20 animate-in fade-in duration-200">
+      {draftError && <p role="alert" className="mb-3 rounded-xl bg-amber-100 p-3 text-amber-950">{language === 'en' ? 'Browser storage is unavailable. Keep this page open until the order saves.' : language === 'fa' ? 'ذخیره موقت در مرورگر در دسترس نیست.' : 'په براوزر کې لنډمهاله زېرمه نشته.'}</p>}
       {saveError && <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm font-bold text-rose-800"><AlertCircle className="h-5 w-5 shrink-0" /><span>{saveError}</span></div>}
       
       {/* Top Banner & Header */}
@@ -481,7 +494,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
       </div>
 
       {/* Single Vertical Unified Flow Container */}
-      <div className="space-y-3">
+      <div className="order-form-layout">
 <section id="order-customer" className="ui-panel tone-blue bg-surface p-3 sm:p-3.5 rounded-2xl border border-stone-200 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between border-b border-stone-100 pb-3">
             <div className="flex items-center gap-2 text-stone-900 font-extrabold text-sm">
@@ -518,7 +531,8 @@ export const OrderForm: React.FC<OrderFormProps> = ({
               inputMode={editingLegacyOrder ? 'text' : 'numeric'}
               autoComplete="off"
               dir="ltr"
-              value={orderNumber}
+              aria-label={t.orderNumber}
+                  value={orderNumber}
               onChange={event => {
                 const nextValue = normalizeDigits(event.target.value).replace(/\s/g, '').toUpperCase();
                 setOrderNumber(editingLegacyOrder ? nextValue : nextValue.replace(/\D/g, ''));
@@ -557,6 +571,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                   type="text"
                   required
                   id="order-customer-name"
+                  aria-label={t.customerName}
                   value={customerName}
                   onChange={e => setCustomerName(e.target.value)}
                   onFocus={() => setShowCustomerSuggestions(false)}
@@ -690,8 +705,6 @@ export const OrderForm: React.FC<OrderFormProps> = ({
             </div>
           </div>
         </section>
-<div className="order-form-layout">
-<div className="space-y-3">
 <section id="order-fabric" className="ui-panel tone-clay bg-surface p-3 sm:p-3.5 rounded-2xl border border-stone-200 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between border-b border-stone-100 pb-3">
             <div className="flex items-center gap-2 text-stone-900 font-extrabold text-sm">
@@ -1078,64 +1091,29 @@ export const OrderForm: React.FC<OrderFormProps> = ({
               );
             })}
           </div>
+          <div className="mt-3">
+              <label className="block text-xs font-bold text-stone-700 mb-1">
+                {t.specialNotes}
+              </label>
+              <textarea
+                rows={2}
+                aria-label={t.specialNotes}
+                value={specialInstructions}
+                onChange={e => setSpecialInstructions(e.target.value)}
+                placeholder={language === 'fa' ? 'مثال: کالر یی نرم باشد، دوخت زنجیری...' : 'e.g. Soft collar, special stitching...'}
+                className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl text-xs focus:bg-surface focus:border-teal-600 outline-hidden"
+              />
+          </div>
         </section>
-</div>
-<aside className="space-y-3 min-w-0">
+
 <section id="order-delivery" className="ui-panel tone-slate bg-surface p-3 sm:p-3.5 rounded-2xl border border-stone-200 shadow-xs space-y-3">
           <div className="flex items-center gap-2 text-stone-900 font-extrabold text-sm border-b border-stone-100 pb-3">
             <span className="w-1.5 h-5 bg-teal-600 rounded-full inline-block" />
             <PackageCheck className="w-4 h-4 text-teal-600" />
-            <span>{language === 'fa' ? 'وضعیت، تاریخ وعده و توضیحات' : 'Status, Expected Date & Notes'}</span>
+            <span>{t.deliveryDate}</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {/* Order Status */}
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-2">
-                {t.orderStatus}
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setStatus('pending')}
-                  className={`p-2.5 rounded-xl text-xs font-bold transition flex flex-col items-center gap-1 cursor-pointer ${
-                    status === 'pending'
-                      ? 'bg-teal-100 text-teal-900 ring-2 ring-teal-500 font-extrabold'
-                      : 'bg-stone-50 border border-stone-200 text-stone-700 hover:bg-stone-100'
-                  }`}
-                >
-                  <span>⏳</span>
-                  <span>{t.statusPending}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setStatus('in_progress')}
-                  className={`p-2.5 rounded-xl text-xs font-bold transition flex flex-col items-center gap-1 cursor-pointer ${
-                    status === 'in_progress'
-                      ? 'bg-blue-100 text-blue-900 ring-2 ring-blue-500 font-extrabold'
-                      : 'bg-stone-50 border border-stone-200 text-stone-700 hover:bg-stone-100'
-                  }`}
-                >
-                  <span>✂️</span>
-                  <span>{t.statusInProgress}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setStatus('ready')}
-                  className={`p-2.5 rounded-xl text-xs font-bold transition flex flex-col items-center gap-1 cursor-pointer ${
-                    status === 'ready'
-                      ? 'bg-emerald-100 text-emerald-900 ring-2 ring-emerald-500 font-extrabold'
-                      : 'bg-stone-50 border border-stone-200 text-stone-700 hover:bg-stone-100'
-                  }`}
-                >
-                  <span>✅</span>
-                  <span>{t.statusReady}</span>
-                </button>
-              </div>
-            </div>
-
+          <div>
             {/* Delivery Date */}
             <div>
               <label className="block text-xs font-bold text-stone-700 mb-1">
@@ -1176,39 +1154,12 @@ export const OrderForm: React.FC<OrderFormProps> = ({
             </div>
           </div>
 
-          {/* Special Notes & Cabinet Slot */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-2">
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">
-                {t.specialNotes}
-              </label>
-              <textarea
-                rows={2}
-                value={specialInstructions}
-                onChange={e => setSpecialInstructions(e.target.value)}
-                placeholder={language === 'fa' ? 'مثال: کالر یی نرم باشد، دوخت زنجیری...' : 'e.g. Soft collar, special stitching...'}
-                className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl text-xs focus:bg-surface focus:border-teal-600 outline-hidden"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">
-                {language === 'fa' ? 'شماره الماری / رف نگهداری (اختیاری)' : 'Cabinet / Shelf Storage Slot'}
-              </label>
-              <input
-                type="text"
-                value={cabinetSlot}
-                onChange={e => setCabinetSlot(e.target.value)}
-                placeholder={language === 'fa' ? 'مثال: A-05 یا الماری 2' : 'e.g. A-05, Shelf 2'}
-                className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-mono font-bold text-stone-900 focus:bg-surface focus:border-teal-600 outline-hidden"
-              />
-            </div>
-          </div>
         </section>
 <section id="order-payment" className="ui-panel tone-sage bg-surface p-3 sm:p-3.5 rounded-2xl border border-stone-200 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between border-b border-stone-100 pb-3">
             <div className="flex items-center gap-2 text-stone-900 font-black text-sm">
               <DollarSign className="w-4 h-4 text-teal-600" />
-              <span>{t.paymentStatus}</span>
+              <span>{language === 'en' ? 'Payment' : language === 'fa' ? 'پرداخت' : 'ورکړه'}</span>
             </div>
             <span className={`text-[11px] font-bold px-3 py-1 rounded-full ${
               paymentStatus === 'paid' 
@@ -1221,10 +1172,6 @@ export const OrderForm: React.FC<OrderFormProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <label>{language === 'en' ? 'Material cost' : language === 'fa' ? 'هزینه مواد' : 'د موادو لګښت'}<input className="block w-full rounded border p-1" type="number" min="0" step="0.01" value={materialCost} onChange={e=>setMaterialCost(e.target.value)}/></label>
-            <label>{language === 'en' ? 'Labor cost' : language === 'fa' ? 'هزینه کار' : 'د کار لګښت'}<input className="block w-full rounded border p-1" type="number" min="0" step="0.01" value={laborCost} onChange={e=>setLaborCost(e.target.value)}/></label>
-          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {/* Total Amount */}
             <div>
@@ -1262,23 +1209,6 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                   {currencySymbol}
                 </span>
               </div>
-              <div className="flex items-center gap-2 mt-1">
-                <button
-                  type="button"
-                  onClick={() => setPaidAmount(totalAmount)}
-                  className="text-[11px] text-emerald-700 hover:underline font-bold"
-                >
-                  {language === 'fa' ? 'تسویه کامل' : 'Mark full paid'}
-                </button>
-                <span className="text-stone-300">•</span>
-                <button
-                  type="button"
-                  onClick={() => setPaidAmount(0)}
-                  className="text-[11px] text-stone-500 hover:underline font-medium"
-                >
-                  {language === 'fa' ? 'بدون پیش‌پرداخت' : 'Zero advance'}
-                </button>
-              </div>
             </div>
 
             {/* Balance Remaining Display */}
@@ -1292,7 +1222,6 @@ export const OrderForm: React.FC<OrderFormProps> = ({
             </div>
           </div>
         </section>
-</aside>
 </div>
 <div className="order-save-bar no-print">
           <button
@@ -1309,7 +1238,6 @@ export const OrderForm: React.FC<OrderFormProps> = ({
             <span>{isSaving ? (language === 'fa' ? 'در حال ثبت سفارش...' : 'Saving order...') : t.saveOrder}</span>
           </button>
         </div>
-</div>
     </div>
   );
 };
