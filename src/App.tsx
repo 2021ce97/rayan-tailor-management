@@ -1,3 +1,4 @@
+import { confirmRemoval } from './lib/confirmRemoval';
 import { listOrderDrafts, removeOrderDraft, type OrderDraft } from './lib/orderDrafts';
 import React, { lazy, Suspense, useState, useEffect, useMemo } from 'react';
 import { 
@@ -444,8 +445,8 @@ export default function App() {
                 setPrefilledCustomer(null); setPrefilledFabric(null);
                 setActiveDraft(draft); setCurrentTab('new_order');
               }}>{draftText('Resume', 'ادامه', 'دوام')}</button>
-              <button type="button" onClick={() => {
-                if (window.confirm(draftText('Discard this unfinished bill?', 'این بل ناتمام حذف شود؟', 'دا نیمګړی بل حذف شي؟')) && removeOrderDraft(currentUser.email, draft.id)) {
+              <button type="button" onClick={async () => {
+                if (await confirmRemoval(language, [draft.values.orderNumber, draft.values.customerName, new Date(draft.updatedAt).toLocaleString()].filter(Boolean).join(' · '), draftText('Discard this unfinished bill?', 'این بل ناتمام حذف شود؟', 'دا نیمګړی بل حذف شي؟')) && removeOrderDraft(currentUser.email, draft.id)) {
                   setDraftRevision(revision => revision + 1);
                 }
               }}>{draftText('Discard', 'حذف', 'حذف')}</button>
@@ -566,6 +567,7 @@ export default function App() {
               selectedCustomerId={selectedCustomerId}
               onNewOrderForCustomer={handleNewOrderForCustomer}
               onViewReceipt={handleViewReceipt}
+              onEditOrder={handleEditOrder}
               onCustomerUpdated={() => setCustomers(storageService.getCustomers())}
             />
           )}

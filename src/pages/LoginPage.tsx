@@ -88,13 +88,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
     : shopSettings.shopNameEn || 'Rayan Tailor Management';
 
   return (
-    <div className="min-h-screen bg-night text-stone-100 flex flex-col justify-between selection:bg-accent/40 relative overflow-hidden">
-      {/* Background Decorative Accents */}
-      <div className="absolute -top-32 -left-32 w-96 h-96 bg-accent/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-accent/10 rounded-full blur-3xl pointer-events-none" />
-
+    <div className="login-screen">
       {/* Top Header / Language Switcher */}
-      <header className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 flex items-center justify-between z-10">
+      <header className="login-topbar">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center text-white font-black shadow-lg shadow-accent/20">
             <img src={shopSettings.logoUrl || '/rayan-logo.jpg'} alt="Rayan Tailor Management" className="h-full w-full rounded-xl object-contain" />
@@ -110,12 +106,12 @@ export const LoginView: React.FC<LoginViewProps> = ({
         </div>
 
         {/* Trilingual Toggle */}
-        <div className="flex items-center gap-1 bg-night-raised p-1 rounded-xl border border-stone-800 shadow-xs">
+        <div className="flex items-center gap-1 login-languages p-1 rounded-xl border shadow-xs">
           <Globe className="w-3.5 h-3.5 text-accent-soft mx-1.5 hidden sm:inline-block" />
           <button
             type="button"
             onClick={() => onLanguageChange('fa')}
-            id="login-lang-fa"
+            id="login-lang-fa" aria-pressed={language === 'fa'}
             className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
               language === 'fa'
                 ? 'bg-accent text-white font-black shadow-xs'
@@ -127,7 +123,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
           <button
             type="button"
             onClick={() => onLanguageChange('ps')}
-            id="login-lang-ps"
+            id="login-lang-ps" aria-pressed={language === 'ps'}
             className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
               language === 'ps'
                 ? 'bg-accent text-white font-black shadow-xs'
@@ -139,7 +135,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
           <button
             type="button"
             onClick={() => onLanguageChange('en')}
-            id="login-lang-en"
+            id="login-lang-en" aria-pressed={language === 'en'}
             className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition cursor-pointer ${
               language === 'en'
                 ? 'bg-accent text-white font-black shadow-xs'
@@ -153,13 +149,15 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
       {/* Main Login Card Container */}
       <main className="rayan-login">
-        <div className="rayan-photo"><img src="/tailor-workshop.jpg" alt="" /><h1 dir="ltr">Rayan Tailor<br/>Management</h1><p>{language === 'en' ? 'From the first measurement to the final fitting.' : language === 'fa' ? 'از نخستین اندازه‌گیری تا پروی نهایی.' : 'له لومړۍ اندازې تر وروستۍ ازموینې پورې.'}</p></div>
+        <div className="rayan-photo"><img src="/tailor-workshop.jpg" alt="" /><h1>{shopTitle}</h1>
+          <p>{language === 'fa' ? 'با دقت بدوزید، با نظم مدیریت کنید، با اطمینان رشد کنید.' : language === 'ps' ? 'په دقت یې وګنډئ، په نظم یې اداره کړئ، په ډاډ وده وکړئ.' : 'Stitch with care. Manage with ease. Grow with confidence.'}</p>
+        </div>
         <div className="rayan-signin">
-          <img src="/rayan-logo.jpg" alt="Rayan Tech Solutions" width="72" height="72" className="rounded-full mb-4"/>
-          <h2 className="text-2xl font-bold mb-5">{language === 'en' ? 'Sign in' : language === 'fa' ? 'ورود به سیستم' : 'سیستم ته ننوتل'}</h2>
+          <div className="login-form-inner">
+          <h2 className="login-heading">{language === 'en' ? 'Sign in' : language === 'fa' ? 'ورود به سیستم' : 'سیستم ته ننوتل'}</h2>
           {/* Error Alert Message */}
           {error && (
-            <div className="mb-5 p-3.5 bg-rose-950/70 border border-rose-800/80 rounded-xl text-rose-200 text-xs flex items-start gap-2.5 animate-fadeIn">
+            <div role="alert" className="mb-5 p-3.5 bg-rose-950/70 border border-rose-800/80 rounded-xl text-rose-200 text-xs flex items-start gap-2.5 animate-fadeIn">
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
               <div className="flex-1 font-medium">{error}</div>
             </div>
@@ -208,7 +206,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 </div>
                 <input
                   id="login-password"
-                  type={showPassword ? 'text' : 'password'}
+                  type={showPassword ? 'text' : 'password'} autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -242,10 +240,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
           </form>
 
           </div>
+        </div>
       </main>
 
       {/* Footer */}
-      <footer className="w-full max-w-6xl mx-auto px-4 py-4 text-center text-stone-300 text-xs z-10">
+      <footer className="login-footer">
         <p>© {new Date().getFullYear()} {shopTitle} • {language === 'fa' ? 'تمامی حقوق محفوظ است' : language === 'ps' ? 'ټولې حقونه خوندي دي' : 'All rights reserved'}</p>
       </footer>
     </div>

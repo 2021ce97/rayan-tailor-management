@@ -71,7 +71,6 @@ const copy = {
     garment: 'Garment',
     garments: 'Garments',
     quantity: 'Qty',
-    cabinet: 'Cabinet',
     orderDate: 'Order Date',
     returnDate: 'Return Date',
     deliveryDate: 'Delivery Date',
@@ -87,7 +86,6 @@ const copy = {
     noDesign: 'Standard Style',
     tailorSlipTitle: 'Tailor Production Slip',
     customerReceiptTitle: 'Customer Receipt',
-    developedBy: 'Developed by: Rayan Tech solution',
     fabricSource: 'Fabric Source',
     fabricDetails: 'Fabric Details',
     customerFabric: 'Customer Own Fabric',
@@ -103,7 +101,6 @@ const copy = {
     garment: 'لباس',
     garments: 'لباس‌ها',
     quantity: 'تعداد',
-    cabinet: 'کابین',
     orderDate: 'تاریخ ثبت',
     returnDate: 'تاریخ واپسی',
     deliveryDate: 'تاریخ تحویل',
@@ -119,7 +116,6 @@ const copy = {
     noDesign: 'استایل ساده',
     tailorSlipTitle: 'برگه مشخصات و اندازه خیاط',
     customerReceiptTitle: 'قبض حساب مشتری',
-    developedBy: 'ساخته شده توسط: Rayan Tech solution',
     fabricSource: 'منبع رخت',
     fabricDetails: 'مشخصات تکه (پارچه)',
     customerFabric: 'تکه از خود مشتری',
@@ -135,7 +131,6 @@ const copy = {
     garment: 'کالي',
     garments: 'کالي',
     quantity: 'تعداد',
-    cabinet: 'کابین',
     orderDate: 'د ثبت نېټه',
     returnDate: 'د واپسی نېټه',
     deliveryDate: 'د سپارلو نېټه',
@@ -151,7 +146,6 @@ const copy = {
     noDesign: 'ساده سټایل',
     tailorSlipTitle: 'د خیاط کاري پاڼه او اندازې',
     customerReceiptTitle: 'د پیرودونکي رسید او بِل',
-    developedBy: 'جوړونکی: Rayan Tech solution',
     fabricSource: 'د رخت سرچینه',
     fabricDetails: 'د رخت / ټوکر مشخصات',
     customerFabric: 'د مشتري خپل رخت',
@@ -303,9 +297,6 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
         measurements: index === 0 ? activeMeasurements : [],
         designs: index === 0 ? activeDesignItems : [],
       }));
-  const receiptQuantity = order.items?.length
-    ? receiptItems.reduce((sum, item) => sum + item.quantity, 0)
-    : (order.quantity || 1);
 
   // Formatting delivery date with time
   const formattedDeliveryDate = order.deliveryDate ? order.deliveryDate : '';
@@ -409,7 +400,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
       {/* One clear measurement block per garment, matching the paper workflow. */}
       <div className="space-y-1.5 mb-1.5">
         {receiptItems.map(item => {
-          const rowCount = Math.max(item.measurements.length, item.designs.length, 1);
+          const rowCount = Math.max(item.measurements.length, item.designs.length);
           const rows = Array.from({ length: rowCount }, (_, index) => ({
             measurement: item.measurements[index],
             design: item.designs[index],
@@ -419,7 +410,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
               <div className="flex items-center justify-between border-b-2 border-stone-950 bg-stone-200 px-2 py-1 text-[10px] font-black">
                 <span>{item.name}</span><span className="font-mono">{dict.quantity}: {item.quantity}</span>
               </div>
-              <table className="w-full table-fixed border-collapse text-[10px]">
+              {rows.length > 0 && <table className="w-full table-fixed border-collapse text-[10px]">
                 <colgroup>
                   <col className="w-[23%]" /><col className="w-[14%]" /><col className="w-[25%]" /><col className="w-[38%]" />
                 </colgroup>
@@ -441,7 +432,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table>}
             </section>
           );
         })}
@@ -463,18 +454,12 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
         )}
       </div>
 
-      {/* 5. Large workshop note area, inspired by the reference slip. */}
-      <div className="min-h-14 border-2 border-stone-950 p-2 text-[10px] font-semibold text-stone-950 mb-1.5 leading-relaxed">
-        <span className="font-black block text-[9px] mb-1">{dict.tailorNotes}:</span>
-        <span>{order.specialInstructions || ' '}</span>
-      </div>
-
-      {/* 6. Cut Line Divider */}
-      <div className="my-1 border-t-2 border-dashed border-stone-800 relative text-center">
-        <span className="bg-white px-2 text-[8px] text-stone-500 uppercase tracking-widest relative -top-2">
-          ✂ {dict.tailorSlipTitle}
-        </span>
-      </div>
+      {order.specialInstructions?.trim() && (
+        <div className="border-2 border-stone-950 p-2 text-[10px] font-semibold text-stone-950 mb-1.5 leading-relaxed">
+          <span className="font-black block text-[9px] mb-1">{dict.tailorNotes}:</span>
+          <span>{order.specialInstructions}</span>
+        </div>
+      )}
 
       {/* 7. Return Date & Order Date Strip */}
       <div className="border-2 border-stone-950 bg-stone-100 text-[10px] font-bold p-1 mb-1.5 flex justify-between items-center">
@@ -512,17 +497,6 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
         </div>
       )}
 
-      {/* 9. Bottom strip with Cabinet & Quantity */}
-      <div className="grid grid-cols-2 border-2 border-stone-950 divide-x-2 divide-stone-950 bg-stone-200 text-center font-black text-xs py-1">
-        <div className="flex justify-between items-center px-2">
-          <span className="text-[10px] text-stone-700">{dict.cabinet}:</span>
-          <span className="font-mono text-sm text-stone-950">{order.cabinetSlot || '---'}</span>
-        </div>
-        <div className="flex justify-between items-center px-2">
-          <span className="text-[10px] text-stone-700">{dict.quantity}:</span>
-          <span className="font-mono text-sm text-stone-950">{receiptQuantity}</span>
-        </div>
-      </div>
     </div>
   );
 
@@ -603,16 +577,6 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
             </div>
           </div>
         </div>
-        <div className="grid grid-cols-2 divide-x-2 divide-stone-950 border-t-2 border-stone-950 p-1 bg-white">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-stone-700 text-[9px]">{dict.quantity}:</span>
-            <span className="font-mono font-black text-stone-950 text-xs">{receiptQuantity}</span>
-          </div>
-          <div className="flex items-center justify-between px-1">
-            <span className="text-stone-700 text-[9px]">{dict.cabinet}:</span>
-            <span className="font-mono font-black text-stone-950 text-xs">{order.cabinetSlot || '---'}</span>
-          </div>
-        </div>
       </div>
 
       {/* 4. Dates Box */}
@@ -671,7 +635,6 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
       {/* 7. Footer Thank you Note & Attribution */}
       <div className="text-center pt-1.5 border-t border-dotted border-stone-300 text-[9px] text-stone-600">
         <p className="font-bold">{language === 'ps' ? shopSettings.receiptFooterPs : language === 'fa' ? shopSettings.receiptFooterFa : shopSettings.receiptFooterEn}</p>
-        <p className="text-[8px] text-stone-400 mt-0.5">{dict.developedBy}</p>
       </div>
     </div>
   );

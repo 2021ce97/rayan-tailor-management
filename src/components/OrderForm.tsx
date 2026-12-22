@@ -1,3 +1,4 @@
+import { confirmRemoval } from '../lib/confirmRemoval';
 import { type OrderDraft, storeOrderDraft } from '../lib/orderDrafts';
 import { MeasurementGuide } from './MeasurementGuide';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -138,7 +139,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
     return [{
       id: `item_${Date.now()}`,
       garmentType: defaultGarmentName(),
-      quantity: Math.max(1, Number(initialOrder?.quantity) || 1),
+      quantity: initialOrder ? Math.max(1, Number(initialOrder.quantity) || 1) : 0,
     }];
   });
 
@@ -156,19 +157,17 @@ export const OrderForm: React.FC<OrderFormProps> = ({
   const [fabricColor, setFabricColor] = useState<string>(draft?.values.fabricColor ??
     (initialOrder?.fabricColor || prefilledFabric?.color || '')
   );
-  const [fabricMeters, setFabricMeters] = useState<number>(draft?.values.fabricMeters ??
-    (initialOrder?.fabricMeters ?? (prefilledFabric ? Math.min(4, prefilledFabric.stockMeters) : 4))
-  );
+  const [fabricMeters, setFabricMeters] = useState<number | ''>((draft?.values.fabricMeters ?? initialOrder?.fabricMeters) || '');
 
   const [focusedField, setFocusedField] = useState<string>();
   // Measurements
   const [measurements, setMeasurements] = useState<Record<string, string | number>>(draft?.values.measurements ??
-    (initialOrder?.measurements || prefilledCustomer?.standardMeasurements || {})
+    (initialOrder ? Object.assign({}, initialOrder.measurements, ...(initialOrder.items || []).map(item => item.measurements)) : prefilledCustomer?.standardMeasurements || {})
   );
 
   // Design Selections
   const [designSelections, setDesignSelections] = useState<Record<string, string>>(draft?.values.designSelections ??
-    (initialOrder?.designSelections || {})
+    Object.assign({}, initialOrder?.designSelections, ...(initialOrder?.items || []).map(item => item.designSelections))
   );
 
   // Notes & Storage Location
@@ -183,11 +182,13 @@ export const OrderForm: React.FC<OrderFormProps> = ({
   );
 
   // Pricing
-  const [totalAmount, setTotalAmount] = useState<number>(draft?.values.totalAmount ?? initialOrder?.totalAmount ?? (prefilledFabric ? Math.round(prefilledFabric.pricePerMeter * fabricMeters) : 0));
-  const [paidAmount, setPaidAmount] = useState<number>(draft?.values.paidAmount ?? initialOrder?.paidAmount ?? 0);
+  const [totalInput, setTotalInput] = useState<number | ''>(draft ? (draft.values.totalAmount || '') : initialOrder?.totalAmount || '');
+  const [paidInput, setPaidInput] = useState<number | ''>(draft ? (draft.values.paidAmount || '') : initialOrder?.paidAmount || '');
+  const totalAmount = Number(totalInput);
+  const paidAmount = Number(paidInput);
 
   const [draftId] = useState(() => draft?.id || initialOrder?.id || 'ord_' + crypto.randomUUID());
-  const values = { orderNumber, customerName, customerPhone, customerWhatsApp, customerId, garmentType, garmentSelections, isCustomerFabric, selectedFabricId, fabricName, fabricColor, fabricMeters, measurements, designSelections, specialInstructions, deliveryDate, orderDate, totalAmount, paidAmount };
+  const values = { orderNumber, customerName, customerPhone, customerWhatsApp, customerId, garmentType, garmentSelections, isCustomerFabric, selectedFabricId, fabricName, fabricColor, fabricMeters: Number(fabricMeters), measurements, designSelections, specialInstructions, deliveryDate, orderDate, totalAmount, paidAmount };
   const initialValues = useRef(JSON.stringify(values));
   const hasDraft = useRef(Boolean(draft));
   const [draftError, setDraftError] = useState(false);
@@ -258,7 +259,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
       setGarmentType(preferredGarment);
       setGarmentSelections(current => current.some(item => item.garmentType === preferredGarment)
         ? current
-        : [...current, { id: `item_preferred_${Date.now()}`, garmentType: preferredGarment, quantity: 1 }]
+        : [...current, { id: `item_preferred_${Date.now()}`, garmentType: preferredGarment, quantity: 0 }]
       );
     }
     setShowCustomerSuggestions(false);
@@ -294,18 +295,23 @@ export const OrderForm: React.FC<OrderFormProps> = ({
     setGarmentType(garment.nameEn);
     setGarmentSelections(current => current.some(item => item.garmentType === garment.nameEn)
       ? current
-      : [...current, { id: `item_${garment.key}_${Date.now()}`, garmentType: garment.nameEn, quantity: 1 }]
+      : [...current, { id: `item_${garment.key}_${Date.now()}`, garmentType: garment.nameEn, quantity: 0 }]
     );
   };
 
   const updateGarmentQuantity = (id: string, nextQuantity: number) => {
+    if (!Number.isSafeInteger(nextQuantity) || nextQuantity < 1 || nextQuantity > 2147483647) return;
     setGarmentSelections(current => current.map(item =>
-      item.id === id ? { ...item, quantity: Math.max(1, nextQuantity) } : item
+      item.id === id ? { ...item, quantity: nextQuantity } : item
     ));
   };
 
-  const removeGarment = (id: string) => {
-    if (garmentSelections.length <= 1) return;
+  const clearGarmentQuantity = (id: string) => {
+    setGarmentSelections(current => current.map(item => item.id === id ? { ...item, quantity: 0 } : item));
+  };
+
+  const removeGarment = async (id: string) => {
+    if (garmentSelections.length <= 1 || !await confirmRemoval(language, garmentSelections.find(item => item.id === id)?.garmentType || id)) return;
     const next = garmentSelections.filter(item => item.id !== id);
     setGarmentSelections(next);
     if (!next.some(item => item.garmentType === garmentType)) setGarmentType(next[0].garmentType);
@@ -331,19 +337,9 @@ export const OrderForm: React.FC<OrderFormProps> = ({
     setSelectedFabricId(fab.id);
     setFabricName(fab.name);
     setFabricColor(fab.color);
-    if (fab.pricePerMeter) {
-      // e.g. estimate total based on 4 meters
-      setTotalAmount(Math.round(fab.pricePerMeter * fabricMeters));
-    }
+
   };
 
-  const adjustMeasurement = (fieldKey: string, delta: number) => {
-    setMeasurements(prev => {
-      const currentVal = parseFloat(String(prev[fieldKey] || '0')) || 0;
-      const newVal = Math.max(0, Number((currentVal + delta).toFixed(2)));
-      return { ...prev, [fieldKey]: newVal };
-    });
-  };
 
   const setQuickDeliveryDays = (days: number) => {
     const d = new Date();
@@ -366,6 +362,14 @@ export const OrderForm: React.FC<OrderFormProps> = ({
       return;
     }
 
+    if (garmentSelections.some(item => !item.quantity)) {
+      setSaveError(language === 'fa' ? 'تعداد هر لباس را وارد کنید.' : language === 'ps' ? 'د هرې جامې شمېر ولیکئ.' : 'Enter a quantity for each garment.');
+      return;
+    }
+    if (totalGarmentQuantity > 2147483647) {
+      setSaveError(language === 'fa' ? 'تعداد لباس بیش از حد زیاد است.' : language === 'ps' ? 'د جامو شمېر ډېر زیات دی.' : 'The total garment quantity is too large.');
+      return;
+    }
     if (!Number.isFinite(totalAmount) || !Number.isFinite(paidAmount) || totalAmount < 0 || paidAmount < 0 || paidAmount > totalAmount) {
       setSaveError(language === 'en' ? 'Enter valid amounts. Paid cannot exceed the total.' : language === 'fa' ? 'مبلغ پرداختی نباید از مبلغ کل بیشتر باشد.' : 'ورکړه باید له ټول مبلغ څخه زیاته نه وي.');
       return;
@@ -538,7 +542,6 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                 setOrderNumber(editingLegacyOrder ? nextValue : nextValue.replace(/\D/g, ''));
                 setSaveError('');
               }}
-              placeholder="001, 0023"
               aria-invalid={Boolean(orderNumber && !validOrderNumber)}
               aria-describedby="order-number-help"
               className={`w-full px-3.5 py-3 bg-stone-50 border rounded-xl text-base font-mono font-black tracking-wider outline-hidden transition ${
@@ -642,32 +645,16 @@ export const OrderForm: React.FC<OrderFormProps> = ({
 
 
 
-            <div className="flex flex-wrap gap-2">
-              {garmentTypes.map(g => {
-                const localizedName = language === 'ps' ? g.namePs : language === 'fa' ? g.nameFa : g.nameEn;
-                const isSelected = garmentSelections.some(item => item.garmentType === g.nameEn);
-                const isActive = garmentType === g.nameEn;
-
-                return (
-                  <button
-                    key={g.key}
-                    type="button"
-                    onClick={() => addOrActivateGarment(g)}
-                    aria-pressed={isSelected}
-                    className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center shadow-2xs ${
-                      isActive
-                        ? 'bg-teal-600 text-white font-black ring-2 ring-teal-400'
-                        : isSelected
-                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-300'
-                        : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border border-stone-200'
-                    }`}
-                  >
-                    {isSelected ? <Check className="w-3.5 h-3.5 me-1.5" /> : <Plus className="w-3.5 h-3.5 me-1.5" />}
-                    <span>{localizedName}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <select value="" className="garment-picker" aria-label={language === 'fa' ? 'افزودن نوع لباس' : language === 'ps' ? 'د جامې ډول زیات کړئ' : 'Add garment type'}
+              onChange={event => {
+                const selected = garmentTypes.find(garment => garment.key === event.target.value);
+                if (selected) addOrActivateGarment(selected);
+              }}>
+              <option value="" disabled>{language === 'fa' ? 'افزودن نوع لباس' : language === 'ps' ? 'د جامې ډول زیات کړئ' : 'Add garment type'}</option>
+              {garmentTypes.filter(garment => !garmentSelections.some(item => item.garmentType === garment.nameEn)).map(garment =>
+                <option key={garment.key} value={garment.key}>{language === 'fa' ? garment.nameFa : language === 'ps' ? garment.namePs : garment.nameEn}</option>
+              )}
+            </select>
 
             <div className="grid gap-2 sm:grid-cols-2">
               {garmentSelections.map(item => {
@@ -689,10 +676,18 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold text-stone-600">{t.quantity}</span>
-                      <div className="flex items-center overflow-hidden rounded-lg border border-stone-200 bg-stone-50">
-                        <button type="button" onClick={() => updateGarmentQuantity(item.id, item.quantity - 1)} aria-label="Decrease quantity" className="p-1.5 hover:bg-stone-200 cursor-pointer"><Minus className="h-3.5 w-3.5" /></button>
-                        <input type="number" min="1" value={item.quantity} onChange={event => updateGarmentQuantity(item.id, parseInt(event.target.value, 10) || 1)} aria-label={`${itemName} ${t.quantity}`} className="w-11 bg-transparent text-center text-xs font-mono font-bold outline-hidden" />
-                        <button type="button" onClick={() => updateGarmentQuantity(item.id, item.quantity + 1)} aria-label="Increase quantity" className="p-1.5 hover:bg-stone-200 cursor-pointer"><Plus className="h-3.5 w-3.5" /></button>
+                      <div className="garment-stepper">
+                        <button type="button" disabled={item.quantity <= 1} onClick={() => updateGarmentQuantity(item.id, item.quantity - 1)}
+                          aria-label={language === 'fa' ? 'کم کردن تعداد' : language === 'ps' ? 'شمېر کم کړئ' : 'Decrease quantity'}><Minus className="h-4 w-4" /></button>
+                        <input type="text" inputMode="numeric" value={item.quantity || ''}
+                          aria-label={itemName + ' ' + t.quantity}
+                          onChange={event => {
+                            const value = normalizeDigits(event.target.value);
+                            if (value === '') clearGarmentQuantity(item.id);
+                            else if (/^[0-9]+$/.test(value)) updateGarmentQuantity(item.id, Number(value));
+                          }} />
+                        <button type="button" onClick={() => updateGarmentQuantity(item.id, item.quantity + 1)}
+                          aria-label={language === 'fa' ? 'زیاد کردن تعداد' : language === 'ps' ? 'شمېر زیات کړئ' : 'Increase quantity'}><Plus className="h-4 w-4" /></button>
                       </div>
                     </div>
                   </div>
@@ -851,11 +846,11 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                     step="0.25"
                     min="0.5"
                     value={fabricMeters}
-                    onChange={e => setFabricMeters(Math.max(0.5, parseFloat(e.target.value) || 4))}
+                    onChange={e => setFabricMeters(e.target.value === '' ? '' : e.target.valueAsNumber)}
                     className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs font-mono font-bold text-stone-900 focus:bg-surface focus:border-teal-600 outline-hidden"
                   />
                   {/* Quick Meters chips */}
-                  <div className="flex items-center gap-1.5 mt-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                     {[3.5, 4.0, 4.25, 4.5, 5.0].map(m => (
                       <button
                         key={m}
@@ -907,7 +902,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                     step="0.25"
                     min="0.5"
                     value={fabricMeters}
-                    onChange={e => setFabricMeters(Math.max(0.5, parseFloat(e.target.value) || 4))}
+                    onChange={e => setFabricMeters(e.target.value === '' ? '' : e.target.valueAsNumber)}
                     className="w-full px-3 py-2 bg-surface border border-teal-300 rounded-xl text-xs font-mono font-bold text-stone-900 focus:outline-hidden focus:ring-1 focus:ring-teal-600"
                   />
                 </div>
@@ -933,7 +928,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-col items-stretch gap-2.5 lg:flex-row lg:items-start">
+          <div className="measurement-layout">
             {showGuide && (
               <MeasurementGuide
                 vest={isVest}
@@ -942,7 +937,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                 caption={activeField ? (language === 'fa' ? activeField.labelFa : language === 'ps' ? activeField.labelPs : activeField.labelEn) : ''}
               />
             )}
-            <div className="min-w-0 flex-1"><div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+            <div className="measurement-grid">
             {filteredMeasurementFields.map(field => {
               const label = language === 'ps' 
                 ? field.labelPs 
@@ -950,7 +945,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                 ? field.labelFa 
                 : field.labelEn;
 
-              const val = measurements[field.key] !== undefined ? String(measurements[field.key]) : '';
+              const val = measurements[field.key] ?? '';
 
               return (
                 <div 
@@ -970,48 +965,16 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                         const v = e.target.value;
                         setMeasurements(prev => ({ ...prev, [field.key]: v }));
                       }}
-                      placeholder="0"
+                      inputMode="decimal"
                       aria-label={label}
                       className="w-full px-2.5 py-1.5 bg-surface border border-stone-200 rounded-lg text-sm font-mono font-black text-center text-stone-900 focus:outline-hidden focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
                     />
                   </div>
 
-                  {/* Step +/- Adjustment Pills */}
-                  <div className="measurement-adjustments flex items-center justify-center gap-1 pt-0.5">
-                    <button
-                      type="button"
-                      onClick={() => adjustMeasurement(field.key, -0.5)}
-                      className="px-1.5 py-0.5 bg-stone-200 hover:bg-stone-300 rounded text-[10px] font-mono font-bold text-stone-700 cursor-pointer"
-                    >
-                      -0.5
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => adjustMeasurement(field.key, -0.25)}
-                      className="px-1.5 py-0.5 bg-stone-200 hover:bg-stone-300 rounded text-[10px] font-mono font-bold text-stone-700 cursor-pointer"
-                    >
-                      -0.25
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => adjustMeasurement(field.key, 0.25)}
-                      className="px-1.5 py-0.5 bg-stone-200 hover:bg-stone-300 rounded text-[10px] font-mono font-bold text-stone-700 cursor-pointer"
-                    >
-                      +0.25
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => adjustMeasurement(field.key, 0.5)}
-                      className="px-1.5 py-0.5 bg-stone-200 hover:bg-stone-300 rounded text-[10px] font-mono font-bold text-stone-700 cursor-pointer"
-                    >
-                      +0.5
-                    </button>
-                  </div>
                 </div>
               );
             })}
-          </div>
-        </div>
+            </div>
           </div>
         </section>
 <section id="order-design" className="ui-panel tone-rose bg-surface p-3 sm:p-3.5 rounded-2xl border border-stone-200 shadow-xs space-y-2.5">
@@ -1045,35 +1008,11 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                     {title}
                   </label>
 
-                  <div className="flex flex-wrap gap-1.5">
-                    {cat.options.map(opt => {
-                      const optName = language === 'ps' 
-                        ? opt.namePs 
-                        : language === 'fa' 
-                        ? opt.nameFa 
-                        : opt.nameEn;
-
-                      const isSelected = currentVal === optName;
-
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setDesignSelections(prev => ({
-                            ...prev,
-                            [cat.key]: optName
-                          }))}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
-                            isSelected
-                              ? 'bg-teal-600 text-white font-bold shadow-2xs'
-                              : 'bg-surface border border-stone-200 text-stone-700 hover:bg-stone-100'
-                          }`}
-                        >
-                          {optName}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {cat.options.length > 0 && <select aria-label={title} className="w-full rounded-lg border p-2" value={currentVal} onChange={e=>setDesignSelections(prev=>({...prev,[cat.key]:e.target.value}))}>
+                    <option value="">—</option>
+                    {currentVal && !cat.options.some(opt=>[opt.nameEn,opt.nameFa,opt.namePs].includes(currentVal)) && <option>{currentVal}</option>}
+                    {cat.options.map(opt=><option key={opt.id} value={[opt.nameEn,opt.nameFa,opt.namePs].includes(currentVal) ? currentVal : language==='ps'?opt.namePs:language==='fa'?opt.nameFa:opt.nameEn}>{language==='ps'?opt.namePs:language==='fa'?opt.nameFa:opt.nameEn}</option>)}
+                  </select>}
 
                   {cat.allowCustomInput && (
                     <input
@@ -1182,8 +1121,8 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                 <input
                   type="number"
                   aria-label={t.totalAmount}
-                  value={totalAmount}
-                  onChange={e => setTotalAmount(parseFloat(e.target.value) || 0)}
+                  min="0" step="any" value={totalInput}
+                  onChange={e => setTotalInput(e.target.value === '' ? '' : e.target.valueAsNumber)}
                   className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-base font-mono font-black text-stone-900 focus:bg-surface focus:border-teal-600 outline-hidden"
                 />
                 <span className="absolute end-3 top-3 text-xs text-stone-500 font-bold">
@@ -1201,8 +1140,8 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                 <input
                   type="number"
                   aria-label={t.paidAmount}
-                  value={paidAmount}
-                  onChange={e => setPaidAmount(parseFloat(e.target.value) || 0)}
+                  min="0" step="any" value={paidInput}
+                  onChange={e => setPaidInput(e.target.value === '' ? '' : e.target.valueAsNumber)}
                   className="w-full px-3.5 py-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-base font-mono font-black text-emerald-900 focus:bg-surface focus:border-emerald-600 outline-hidden"
                 />
                 <span className="absolute end-3 top-3 text-xs text-emerald-600 font-bold">

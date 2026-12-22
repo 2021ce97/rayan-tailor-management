@@ -1,3 +1,4 @@
+import { confirmRemoval } from '../lib/confirmRemoval';
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { 
   Order, 
@@ -340,18 +341,34 @@ export const Dashboard: React.FC<DashboardProps> = ({
     onOrderUpdated();
   };
 
-  // Payment update
+  const deleteDialog = useRef<HTMLDialogElement>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const requestDelete = (order: Order) => {
+    setDeleteError('');
+    setDeleteTarget(order);
+    deleteDialog.current?.showModal();
+    deleteDialog.current?.querySelector<HTMLButtonElement>('[data-cancel]')?.focus();
+  };
 
-
-  const handleDeleteOrder = async (order: Order) => {
-    if (window.confirm(`${t.confirmDelete} (${t.orderNumber}: ${order.orderNumber})`)) {
-      try { await storageService.deleteOrder(order.id); onOrderUpdated(); }
-      catch (error) { alert(error instanceof Error ? error.message : String(error)); }
+  const confirmDelete = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await storageService.deleteOrder(deleteTarget.id);
+      deleteDialog.current?.close();
+      onOrderUpdated();
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setDeleting(false);
     }
   };
 
   const handleDeleteSale = async (sale: ProductSale) => {
-    if (window.confirm(`${t.confirmDelete} (${sale.productName})`)) {
+    if (await confirmRemoval(language, sale.productName)) {
       try { await storageService.deleteProductSale(sale.id); onOrderUpdated(); }
       catch (error) { alert(error instanceof Error ? error.message : String(error)); }
     }
@@ -441,6 +458,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   return (
     <div className="flex flex-col gap-2.5 sm:gap-3 pb-16 animate-in fade-in duration-200 min-w-0">
+      <dialog ref={deleteDialog} className="order-delete-dialog" aria-labelledby="delete-order-heading" aria-describedby="delete-order-message"
+        onCancel={event => { if (deleting) event.preventDefault(); }} onClose={() => setDeleteTarget(null)}>
+        <form onSubmit={confirmDelete}>
+          <span className="delete-order-icon"><Trash2 size={22} aria-hidden="true"/></span>
+          <h2 id="delete-order-heading">{language === 'fa' ? 'حذف سفارش؟' : language === 'ps' ? 'فرمایش حذف شي؟' : 'Delete this order?'}</h2>
+          <p id="delete-order-message">{language === 'fa' ? 'پس از حذف، این سفارش قابل بازیابی نیست.' : language === 'ps' ? 'تر حذف وروسته دا فرمایش بېرته نه شي راګرځېدای.' : 'This order will be permanently deleted.'}</p>
+          <dl><div><dt>{t.orderNumber}</dt><dd><bdi>{deleteTarget?.orderNumber}</bdi></dd></div>
+          <div><dt>{t.customerName}</dt><dd>{deleteTarget?.customerName}</dd></div></dl>
+          {deleteError && <p role="alert">{deleteError}</p>}
+          <footer><button data-cancel type="button" disabled={deleting} onClick={() => deleteDialog.current?.close()}>{t.cancel}</button>
+          <button type="submit" disabled={deleting}>{deleting ? t.loading : t.delete}</button></footer>
+        </form>
+      </dialog>
       {/* Top Banner / Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-2.5 bg-surface p-4 sm:p-5 rounded-2xl border border-line shadow-xs">
         <div className="flex items-center gap-3">
@@ -1071,7 +1101,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => handleDeleteOrder(order)}
+                                  onClick={() => requestDelete(order)}
                                   title={t.delete}
                                   className="ui-icon-button ui-icon-button--danger p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition cursor-pointer"
                                 >
@@ -1191,8 +1221,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDeleteOrder(order)}
-                            className="p-1 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg"
+                            onClick={() => requestDelete(order)}
+                            aria-label={t.delete + ' · ' + order.orderNumber}
+                            className="ui-icon-button p-1 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

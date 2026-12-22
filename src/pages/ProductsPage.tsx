@@ -1,3 +1,4 @@
+import { confirmRemoval } from '../lib/confirmRemoval';
 import React, { useState, useMemo } from 'react';
 import { Product, ProductCategory, Language } from '../types';
 import { translations } from '../translations/i18n';
@@ -71,8 +72,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     category: 'Shoes',
     brand: '',
     sku: '',
-    purchasePrice: 0,
-    stockQuantity: 1,
+    purchasePrice: '' as number | '',
+    stockQuantity: '' as number | '',
     description: '',
     imageUrl: ''
   });
@@ -113,8 +114,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       category: categories[0]?.name || 'Shoes',
       brand: '',
       sku: randomSku,
-      purchasePrice: 0,
-      stockQuantity: 1,
+      purchasePrice: '' as number | '',
+      stockQuantity: '' as number | '',
       description: '',
       imageUrl: ''
     });
@@ -129,8 +130,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       category: prod.category,
       brand: prod.brand || '',
       sku: prod.sku || '',
-      purchasePrice: prod.purchasePrice || 0,
-      stockQuantity: prod.stockQuantity || 0,
+      purchasePrice: prod.purchasePrice || '',
+      stockQuantity: prod.stockQuantity || '',
       description: prod.description || '',
       imageUrl: prod.imageUrl || ''
     });
@@ -197,7 +198,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
   const handleRestock = async (product: Product) => {
     const label = language === 'fa' ? 'تعداد برای افزایش موجودی' : language === 'ps' ? 'د موجودۍ زیاتولو لپاره تعداد' : 'Units to add to stock';
-    const amount = Number(window.prompt(label, '5'));
+    const amount = Number(window.prompt(label));
     if (Number.isFinite(amount) && amount > 0) {
       await onUpdateProduct({
         ...product,
@@ -543,7 +544,11 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                           <Edit3 className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={() => onDeleteProduct(product.id)}
+                          onClick={async () => {
+                            if (!await confirmRemoval(language, product.name)) return;
+                            try { await onDeleteProduct(product.id); }
+                            catch (error) { alert(error instanceof Error ? error.message : String(error)); }
+                          }}
                           title={t.delete}
                           className="ui-icon-button ui-icon-button--danger p-1.5 text-stone-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                         >
@@ -584,7 +589,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSaveProduct} className="shop-form p-4 sm:p-6 space-y-4 overflow-y-auto">
+            <form onSubmit={handleSaveProduct} className="shop-form shop-form--product p-4 sm:p-6 space-y-4 overflow-y-auto">
               {/* Product Name */}
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1">
@@ -600,8 +605,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 />
               </div>
 
-              {/* Category & Brand */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {/* Category */}
+              <div>
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1">
                     {t.category} *
@@ -619,18 +624,6 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                   </select>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-1">
-                    {t.brand} / {language === 'fa' ? 'سازنده' : 'Manufacturer'}
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.brand}
-                    onChange={e => setFormData({ ...formData, brand: e.target.value })}
-                    placeholder="e.g. Rolex, Bata, Dior"
-                    className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-medium focus:bg-surface focus:border-accent outline-hidden"
-                  />
-                </div>
               </div>
 
               {/* Purchase Price (Cost) & Initial Stock */}
@@ -644,17 +637,13 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                     required
                     min="0"
                     step="any"
-                    value={formData.purchasePrice === 0 ? '' : formData.purchasePrice}
+                    value={formData.purchasePrice}
                     onChange={e => {
                       const val = e.target.value;
-                      setFormData({ ...formData, purchasePrice: val === '' ? 0 : parseFloat(val) || 0 });
+                      setFormData({ ...formData, purchasePrice: val === '' ? '' : e.target.valueAsNumber });
                     }}
-                    placeholder="1200"
                     className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-mono font-bold text-ink focus:bg-surface focus:border-accent outline-hidden"
                   />
-                  <span className="text-[10px] text-stone-700 mt-0.5 block">
-                    {language === 'fa' ? 'قیمتی که جنس را خریده‌اید' : 'Price you paid for the product'}
-                  </span>
                 </div>
 
                 <div>
@@ -666,13 +655,26 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                     required
                     min="0"
                     value={formData.stockQuantity}
-                    onChange={e => setFormData({ ...formData, stockQuantity: parseInt(e.target.value) || 0 })}
-                    placeholder="10"
+                    onChange={e => setFormData({ ...formData, stockQuantity: e.target.value === '' ? '' : e.target.valueAsNumber })}
                     className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-mono font-bold text-ink focus:bg-surface focus:border-accent outline-hidden"
                   />
                 </div>
               </div>
 
+              <details className="form-details">
+                <summary>{t.optional} · {t.description}</summary>
+                <div>
+                  <label className="block text-xs font-bold text-stone-700 mb-1">
+                    {t.brand} / {language === 'fa' ? 'سازنده' : 'Manufacturer'}
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.brand}
+                    onChange={e => setFormData({ ...formData, brand: e.target.value })}
+                    placeholder="e.g. Rolex, Bata, Dior"
+                    className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-medium focus:bg-surface focus:border-accent outline-hidden"
+                  />
+                </div>
               {/* SKU / Code */}
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1">
@@ -701,8 +703,10 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 />
               </div>
 
+              </details>
+
               {/* Modal Buttons */}
-              <div className="flex items-center justify-end gap-2.5 pt-2">
+              <div className="form-actions">
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}

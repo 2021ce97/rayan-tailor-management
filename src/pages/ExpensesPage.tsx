@@ -1,3 +1,4 @@
+import { confirmRemoval } from '../lib/confirmRemoval';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Expense, ExpenseCategory, ShopSettings, Language, Order, ProductSale } from '../types';
 import { translations } from '../translations/i18n';
@@ -75,7 +76,6 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   // Modals & Forms
   const [isAddingNew, setIsAddingNew] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
   const [adjustmentToast, setAdjustmentToast] = useState<{ title: string; amount: number } | null>(null);
 
   // Auto-dismiss adjustment toast
@@ -131,7 +131,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     setEditingExpense(exp);
     setFormTitle(exp.title);
     setFormCategory(exp.category);
-    setFormAmount(String(exp.amount));
+    setFormAmount(exp.amount ? String(exp.amount) : '');
     setFormDate(exp.date);
     setFormSpentBy(exp.spentBy);
     setFormPaymentMethod(exp.paymentMethod || 'cash');
@@ -166,12 +166,12 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     } catch (error) { alert(error instanceof Error ? error.message : String(error)); }
   };
 
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget) return;
+  const handleConfirmDelete = async (deleteTarget: Expense) => {
+    if (!await confirmRemoval(language, [deleteTarget.title, deleteTarget.date, deleteTarget.amount + ' ' + currencySymbol].join(' · '))) return;
     const targetTitle = deleteTarget.title;
     const targetAmount = Number(deleteTarget.amount) || 0;
     try {
-      await storageService.deleteExpense(deleteTarget.id); setDeleteTarget(null);
+      await storageService.deleteExpense(deleteTarget.id);
       setAdjustmentToast({ title: targetTitle, amount: targetAmount }); onExpenseUpdated();
     } catch (error) { alert(error instanceof Error ? error.message : String(error)); }
   };
@@ -634,7 +634,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => setDeleteTarget(exp)}
+                            onClick={() => handleConfirmDelete(exp)}
                             className="ui-icon-button ui-icon-button--danger p-1.5 text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                             title={t.deleteExpense}
                           >
@@ -698,7 +698,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
                       <button
-                        onClick={() => setDeleteTarget(exp)}
+                        onClick={() => handleConfirmDelete(exp)}
                         className="ui-icon-button ui-icon-button--danger p-1.5 text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                         title={t.deleteExpense}
                       >
@@ -742,7 +742,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSaveForm} className="shop-form p-5 space-y-4">
+            <form onSubmit={handleSaveForm} className="shop-form shop-form--expense p-5 space-y-4">
               {/* Title */}
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1">
@@ -777,22 +777,8 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                       step="any"
                       value={formAmount}
                       onChange={e => setFormAmount(e.target.value)}
-                      placeholder="0"
                       className="w-full text-sm font-mono font-black border border-stone-300 rounded-xl px-3 py-2.5 outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400"
                     />
-                  </div>
-                  {/* Quick amount chips */}
-                  <div className="flex gap-1.5 mt-1.5">
-                    {[200, 500, 1000, 2000, 5000].map(val => (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => setFormAmount(String(val))}
-                        className="text-[10px] font-mono font-bold px-1.5 py-0.5 bg-stone-100 hover:bg-teal-100 text-stone-700 rounded cursor-pointer transition-colors"
-                      >
-                        +{val}
-                      </button>
-                    ))}
                   </div>
                 </div>
 
@@ -808,26 +794,6 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                     onChange={e => setFormDate(e.target.value)}
                     className="w-full text-xs font-medium border border-stone-300 rounded-xl px-3 py-2.5 outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400"
                   />
-                  <div className="flex gap-1.5 mt-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setFormDate(new Date().toISOString().slice(0, 10))}
-                      className="text-[10px] font-bold px-2 py-0.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded cursor-pointer"
-                    >
-                      {language === 'fa' ? 'امروز' : language === 'ps' ? 'نن' : 'Today'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const yesterday = new Date();
-                        yesterday.setDate(yesterday.getDate() - 1);
-                        setFormDate(yesterday.toISOString().slice(0, 10));
-                      }}
-                      className="text-[10px] font-bold px-2 py-0.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded cursor-pointer"
-                    >
-                      {language === 'fa' ? 'دیروز' : language === 'ps' ? 'پرون' : 'Yesterday'}
-                    </button>
-                  </div>
                 </div>
               </div>
 
@@ -845,23 +811,6 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                     aria-label={t.spentBy}
                     className="w-full text-xs font-medium border border-stone-300 rounded-xl px-3 py-2.5 outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400"
                   />
-                </div>
-                {/* Person quick suggestions */}
-                <div className="flex flex-wrap gap-1.5 mt-1.5">
-                  {existingPersons.slice(0, 5).map(person => (
-                    <button
-                      key={person}
-                      type="button"
-                      onClick={() => setFormSpentBy(person)}
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border transition-colors cursor-pointer ${
-                        formSpentBy === person 
-                          ? 'bg-teal-100 text-teal-900 border-teal-400'
-                          : 'bg-stone-50 text-stone-600 border-stone-200 hover:bg-stone-100'
-                      }`}
-                    >
-                      {person}
-                    </button>
-                  ))}
                 </div>
               </div>
 
@@ -907,6 +856,8 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 </div>
               </div>
 
+              <details className="form-details">
+                <summary>{t.optional} · {t.expenseReceiptNo}</summary>
               {/* Receipt / Voucher Number */}
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1">
@@ -935,26 +886,10 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 />
               </div>
 
-              {/* Action Buttons */}
-              <div className="flex items-center justify-between gap-2.5 pt-3 border-t border-stone-100">
-                {editingExpense ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const target = editingExpense;
-                      setIsAddingNew(false);
-                      setEditingExpense(null);
-                      setDeleteTarget(target);
-                    }}
-                    className="ui-button ui-button--secondary px-3 py-2 text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer flex items-center gap-1.5"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>{t.deleteExpense}</span>
-                  </button>
-                ) : (
-                  <div />
-                )}
+              </details>
 
+              {/* Action Buttons */}
+              <div className="form-actions">
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -978,91 +913,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       )}
 
       {/* Delete Confirmation Modal with Clear Money Adjustment Back to Shop */}
-      {deleteTarget && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-surface w-full max-w-md rounded-3xl p-4 sm:p-6 shadow-2xl border border-stone-200 space-y-4 animate-in fade-in zoom-in-95 duration-150">
-            <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 mx-auto flex items-center justify-center border border-rose-100 shadow-xs">
-              <Trash2 className="w-7 h-7 stroke-[2]" />
-            </div>
-
-            <div className="text-center space-y-1">
-              <h3 className="text-base font-black text-stone-900">
-                {t.deleteExpenseConfirmTitle}
-              </h3>
-              <p className="text-xs text-stone-500 max-w-xs mx-auto">
-                {t.deleteExpenseConfirmMessage}
-              </p>
-            </div>
-
-            {/* Expense Record Summary */}
-            <div className="bg-stone-50 border border-stone-200/80 rounded-2xl p-3.5 space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-stone-500 font-medium">{t.expenseTitle}:</span>
-                <span className="font-black text-stone-900">{deleteTarget.title}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-stone-500 font-medium">{t.spentBy}:</span>
-                <span className="font-bold text-teal-900 bg-teal-100/70 px-2 py-0.5 rounded-md">{deleteTarget.spentBy}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-stone-500 font-medium">{t.expenseDate}:</span>
-                <span className="font-mono text-stone-700">{deleteTarget.date}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-stone-500 font-medium">{t.expenseCategory}:</span>
-                <span className="font-medium text-stone-700">{CATEGORY_ICONS[deleteTarget.category]} {getCategoryLabel(deleteTarget.category)}</span>
-              </div>
-              {deleteTarget.receiptNumber && (
-                <div className="flex items-center justify-between">
-                  <span className="text-stone-500 font-medium">{t.expenseReceiptNo}:</span>
-                  <span className="font-mono text-stone-700">#{deleteTarget.receiptNumber}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Prominent Money Adjustment Notice */}
-            <div className="bg-emerald-50 border-2 border-emerald-300/80 rounded-2xl p-4 flex items-start gap-3.5 shadow-xs">
-              <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                <TrendingUp className="w-5 h-5 stroke-[2.5]" />
-              </div>
-              <div className="flex-1">
-                <div className="text-xs font-black text-emerald-950 uppercase tracking-wide">
-                  {t.moneyAdjustedNotice}
-                </div>
-                <div className="text-lg font-black font-mono text-emerald-800 mt-0.5">
-                  +{Number(deleteTarget.amount).toLocaleString('en-US')} <span className="text-xs">{currencySymbol}</span>
-                </div>
-                <div className="text-[11px] text-emerald-700 mt-1 leading-relaxed font-medium">
-                  {language === 'fa' 
-                    ? 'این مبلغ بلافاصله به صندوق نقد و موجودی خالص دکان بازگردانده می‌شود.' 
-                    : language === 'ps' 
-                    ? 'دا پیسې به سمدستي بېرته د دوکان نغدو پیسو (دخل) ته جمع او ورزیاتې شي.' 
-                    : 'This amount will be immediately adjusted back into your shop cash balance.'}
-                </div>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                className="w-1/2 py-2.5 text-xs font-bold text-stone-600 bg-stone-100 hover:bg-stone-200 rounded-xl cursor-pointer transition-colors"
-              >
-                {t.cancel}
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDelete}
-                className="w-1/2 py-2.5 text-xs font-black text-white bg-rose-600 hover:bg-rose-700 rounded-xl cursor-pointer transition-all shadow-sm flex items-center justify-center gap-1.5"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>{t.deleteExpense}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      
 
           </div>
   );

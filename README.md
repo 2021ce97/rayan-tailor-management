@@ -12,7 +12,7 @@
 ## Local setup
 
 1. Use Node.js 22.13+ and run `npm ci`.
-2. In Supabase Authentication settings enable **Write audit logs to the database**. For a fresh project run `supabase/rayan_complete_setup.sql`. For an existing installation apply pending migrations through `20261222_auto_provision_staff.sql` once.
+2. In Supabase Authentication settings enable **Write audit logs to the database**. For a fresh project run `supabase/rayan_complete_setup.sql`. For an existing installation apply pending migrations through `20261223_receipt_measurements.sql` once.
 3. In **Authentication → Users → Add user → Create new user**, enter the staff email and password. Auto-confirm the email or have the user confirm it before signing in. The database grants staff access when Supabase records its privileged email-user creation event. Existing accounts with a matching retained event are enrolled once. Public signups, missing audit evidence and explicit staff denials are excluded. Sign out and back in to refresh an existing session. See [Supabase Auth audit logs](https://supabase.com/docs/guides/auth/audit-logs).
 
 4. Configure `VITE_SUPABASE_URL` and the public `VITE_SUPABASE_PUBLISHABLE_KEY` from the project's Connect panel. Keep service-role and secret keys out of Vite, the repository and deployment build inputs.

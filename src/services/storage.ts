@@ -384,7 +384,9 @@ export const storageService = {
       name: order.customerName,
       phone: order.customerPhone || "",
       whatsapp: order.customerWhatsApp || order.customerPhone || "",
-      standardMeasurements: order.measurements || {},
+      standardMeasurements: { ...existing?.standardMeasurements, ...Object.fromEntries(
+        Object.entries(order.measurements || {}).filter(([, value]) => String(value ?? "").trim() !== ""),
+      ) },
       createdAt: existing?.createdAt || now,
       updatedAt: now,
       totalOrdersCount: existing?.totalOrdersCount || 0,

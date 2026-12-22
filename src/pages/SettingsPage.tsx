@@ -1,3 +1,4 @@
+import { confirmRemoval } from '../lib/confirmRemoval';
 import React, { useState, useMemo } from 'react';
 import { 
   DesignCategory, 
@@ -53,11 +54,18 @@ interface DesignSettingsViewProps {
 const measurementTemplates = [
   {
     id: 'shirt',
-    nameEn: 'Shirt / Perahan', nameFa: 'پیراهن', namePs: 'کمیس',
+    nameEn: 'Perahan Tunban', nameFa: 'پیراهن تنبان', namePs: 'کمیس پرتوګ',
     fields: [
-      ['length', 'Length', 'قد', 'قد'], ['shoulder', 'Shoulder', 'شانه', 'اوږه'],
-      ['sleeve', 'Sleeve', 'آستین', 'لستوڼی'], ['chest', 'Chest', 'سینه', 'سینه'],
-      ['collar', 'Collar', 'یخن', 'غاړه'], ['waist', 'Waist', 'کمر', 'ملا'],
+      ['length', 'Tunic length', 'قد پیراهن', 'د کمیس اوږدوالی'],
+      ['shoulder', 'Shoulder', 'شانه', 'شانه'],
+      ['sleeve', 'Sleeve length', 'قد آستین', 'د لستوڼي اوږدوالی'],
+      ['collar', 'Neck', 'یخن', 'یخن'],
+      ['chest', 'Chest', 'سینه', 'چاتي'],
+      ['side', 'Underarm', 'بغل', 'بغل'],
+      ['waist', 'Waist', 'کمر', 'کمر'],
+      ['hem', 'Tunic hem', 'دامن', 'لمن'],
+      ['trouser', 'Trouser length', 'قد تنبان', 'د پرتوګ اوږدوالی'],
+      ['ankle', 'Trouser leg opening', 'پاچه تنبان', 'د پرتوګ پایڅه'],
     ],
   },
   {
@@ -73,9 +81,12 @@ const measurementTemplates = [
     id: 'waistcoat',
     nameEn: 'Waistcoat', nameFa: 'واسکت', namePs: 'واسکټ',
     fields: [
-      ['waistcoat_length', 'Length', 'قد', 'اوږدوالی'], ['waistcoat_shoulder', 'Shoulder', 'شانه', 'اوږه'],
-      ['waistcoat_chest', 'Chest', 'سینه', 'سینه'], ['waistcoat_waist', 'Waist', 'کمر', 'ملا'],
-      ['armhole', 'Armhole', 'حلقه آستین', 'د لاس حلقه'],
+      ['length', 'Waistcoat length', 'قد واسکت', 'د واسکټ اوږدوالی'],
+      ['shoulder', 'Shoulder', 'شانه', 'شانه'],
+      ['collar', 'Neck', 'یخن', 'یخن'],
+      ['chest', 'Chest', 'سینه', 'چاتي'],
+      ['waist', 'Waist', 'کمر', 'کمر'],
+      ['hip', 'Seat / hips', 'باسن', 'سورین'],
     ],
   },
 ] as const;
@@ -293,7 +304,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
   };
 
   const handleDeleteGarment = async (key: string) => {
-    if (window.confirm(t.confirmDelete || 'Are you sure you want to delete this garment type?')) {
+    if (await confirmRemoval(language, garmentTypes.find(g => g.key === key)?.nameEn || key)) {
       const updated = garmentTypes.filter(g => g.key !== key);
       setGarmentTypes(updated);
       await storageService.saveGarmentTypes(updated);
@@ -379,7 +390,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
   };
 
   const handleDeleteCategory = async (catId: string) => {
-    if (window.confirm(t.confirmDelete)) {
+    if (await confirmRemoval(language, categories.find(c => c.id === catId)?.titleEn || catId)) {
       const updated = categories.filter(c => c.id !== catId);
       setCategories(updated);
       await storageService.saveDesignCategories(updated);
@@ -485,6 +496,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
   };
 
   const handleDeleteOption = async (catId: string, optId: string) => {
+    if (!await confirmRemoval(language, categories.find(c => c.id === catId)?.options.find(o => o.id === optId)?.nameEn || optId)) return;
     const updated = categories.map(c => {
       if (c.id === catId) {
         return {
@@ -607,7 +619,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
   };
 
   const handleDeleteField = async (fieldId: string) => {
-    if (window.confirm(t.confirmDelete || 'Are you sure?')) {
+    if (await confirmRemoval(language, fields.find(f => f.id === fieldId)?.labelEn || fieldId)) {
       const updated = fields.filter(f => f.id !== fieldId);
       setFields(updated);
       await storageService.saveMeasurementFields(updated);

@@ -72,9 +72,12 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
   const [isNewSaleModalOpen, setIsNewSaleModalOpen] = useState(false);
   const [selectedProductId, setSelectedProductId] = useState<string>('');
   const [productSearchQuery, setProductSearchQuery] = useState('');
-  const [quantity, setQuantity] = useState<number>(1);
-  const [sellingPrice, setSellingPrice] = useState<number>(0);
-  const [paidAmount, setPaidAmount] = useState<number>(0);
+  const [quantityInput, setQuantity] = useState<number | ''>('');
+  const quantity = Number(quantityInput);
+  const [sellingPriceInput, setSellingPrice] = useState<number | ''>('');
+  const sellingPrice = Number(sellingPriceInput);
+  const [paidAmountInput, setPaidAmount] = useState<number | ''>('');
+  const paidAmount = Number(paidAmountInput);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>('');
   const [customCustomerName, setCustomCustomerName] = useState<string>('');
   const [customCustomerPhone, setCustomCustomerPhone] = useState<string>('');
@@ -188,27 +191,11 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
   // Open New Sale Modal
   const handleOpenNewSaleModal = (preselectedProd?: Product) => {
     setSaleError(null);
-    if (preselectedProd) {
-      setSelectedProductId(preselectedProd.id);
-      setQuantity(1);
-      const pr = Math.round(preselectedProd.purchasePrice * 1.3);
-      setSellingPrice(pr);
-      setPaidAmount(pr);
-    } else {
-      const firstAvailable = products.find(p => (Number(p.stockQuantity) || 0) > 0) || products[0];
-      if (firstAvailable) {
-        setSelectedProductId(firstAvailable.id);
-        setQuantity(1);
-        const pr = Math.round(firstAvailable.purchasePrice * 1.3);
-        setSellingPrice(pr);
-        setPaidAmount(pr);
-      } else {
-        setSelectedProductId('');
-        setQuantity(1);
-        setSellingPrice(0);
-        setPaidAmount(0);
-      }
-    }
+    const selected = preselectedProd || products.find(product => product.stockQuantity > 0);
+    setSelectedProductId(selected?.id || '');
+    setQuantity('');
+    setSellingPrice('');
+    setPaidAmount('');
     setSelectedCustomerId('');
     setCustomCustomerName('');
     setCustomCustomerPhone('');
@@ -224,13 +211,9 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
   // When product changes in modal
   const handleSelectProduct = (prodId: string) => {
     setSelectedProductId(prodId);
-    const prod = products.find(p => p.id === prodId);
-    if (prod) {
-      setQuantity(1);
-      const pr = Math.round(prod.purchasePrice * 1.3);
-      setSellingPrice(pr);
-      setPaidAmount(pr);
-    }
+    setQuantity('');
+    setSellingPrice('');
+    setPaidAmount('');
   };
 
   // Submit New Sale
@@ -803,7 +786,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
             </div>
 
             {/* Modal Body Form */}
-            <form onSubmit={handleSubmitNewSale} className="shop-form p-4 sm:p-6 space-y-4 overflow-y-auto">
+            <form onSubmit={handleSubmitNewSale} className="shop-form shop-form--sale p-4 sm:p-6 space-y-4 overflow-y-auto">
               {saleError && (
                 <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-bold flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
@@ -848,26 +831,6 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                 </div>
               </div>
 
-              {/* Selected Product Information Card */}
-              {selectedProduct && (
-                <div className="p-3 bg-stone-50 border border-stone-200 rounded-xl flex items-center justify-between text-xs">
-                  <div>
-                    <span className="text-stone-500 block">{t.purchasePrice || 'Purchase Cost'} (قیمت خرید):</span>
-                    <span className="font-mono font-bold text-stone-900 text-sm">
-                      {Number(selectedProduct.purchasePrice).toLocaleString('en-US')} {currencySymbol}
-                    </span>
-                  </div>
-                  <div className="text-end">
-                    <span className="text-stone-500 block">{t.inStock || 'Stock Available'}:</span>
-                    <span className={`font-mono font-black text-sm ${
-                      (Number(selectedProduct.stockQuantity) || 0) <= 2 ? 'text-teal-700' : 'text-emerald-700'
-                    }`}>
-                      {selectedProduct.stockQuantity} {t.units || 'units'}
-                    </span>
-                  </div>
-                </div>
-              )}
-
               {/* Quantity & Selling Price Inputs */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {/* Quantity */}
@@ -880,8 +843,8 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                     min="1"
                     max={selectedProduct ? selectedProduct.stockQuantity : 999}
                     required
-                    value={quantity}
-                    onChange={e => setQuantity(parseInt(e.target.value) || 1)}
+                    value={quantityInput}
+                    onChange={e => setQuantity(e.target.value === '' ? '' : e.target.valueAsNumber)}
                     className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-mono font-bold text-ink focus:bg-surface focus:border-emerald-600 outline-hidden"
                   />
                 </div>
@@ -889,91 +852,32 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                 {/* Selling Price */}
                 <div>
                   <label className="block text-xs font-extrabold text-emerald-800 mb-1">
-                    💰 {t.sellingPrice || 'Selling Price'} ({currencySymbol}) *
+                    {t.sellingPrice || 'Selling Price'} ({currencySymbol}) *
                   </label>
                   <input
                     type="number"
                     required
                     min="0"
                     step="any"
-                    value={sellingPrice === 0 ? '' : sellingPrice}
+                    value={sellingPriceInput}
                     onChange={e => {
                       const val = e.target.value;
-                      setSellingPrice(val === '' ? 0 : parseFloat(val) || 0);
+                      setSellingPrice(val === '' ? '' : e.target.valueAsNumber);
                     }}
-                    placeholder="قیمت فروش دلخواه..."
                     className="w-full px-3.5 py-2.5 bg-emerald-50/40 border-2 border-emerald-500 rounded-xl text-sm font-mono font-black text-ink focus:bg-surface focus:border-emerald-600 outline-hidden"
                   />
-                  <span className="text-[10px] text-stone-500 mt-0.5 block">
-                    {language === 'fa' 
-                      ? 'قیمت فروش توافقی و دلخواه شما برای این معامله' 
-                      : language === 'ps' 
-                      ? 'د دې معاملې لپاره ستاسو د خوښې د پلور بیه' 
-                      : 'Enter your custom agreed selling price for this transaction'}
-                  </span>
                 </div>
               </div>
 
-              {/* Live Profit Preview Box */}
-              {selectedProduct && sellingPrice > 0 && (
-                <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-stone-600">{t.totalAmount || 'Total Amount'}:</span>
-                    <span className="font-mono font-black text-sm text-ink">
-                      {((Number(quantity) || 1) * (Number(sellingPrice) || 0)).toLocaleString('en-US')} {currencySymbol}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between pt-1 border-t border-emerald-200/60">
-                    <span className="font-bold text-emerald-800">{t.profit || 'Net Profit'} (مفاد خالص):</span>
-                    <span className={`font-mono font-black text-sm ${
-                      (Number(sellingPrice) - selectedProduct.purchasePrice) >= 0 ? 'text-emerald-700' : 'text-rose-600'
-                    }`}>
-                      {(((Number(sellingPrice) || 0) - (Number(selectedProduct.purchasePrice) || 0)) * (Number(quantity) || 1)).toLocaleString('en-US')} {currencySymbol}
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {/* Paid Amount & Remaining Balance Inputs */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-stone-50 p-3 rounded-xl border border-stone-200">
-                <div>
-                  <label className="block text-xs font-bold text-stone-800 mb-1">
-                    💵 {language === 'fa' ? 'مبلغ پرداخت شده (رسید)' : 'Paid Amount (نقدی/رسیده)'} *
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    required
-                    value={paidAmount === 0 ? '' : paidAmount}
-                    onChange={e => setPaidAmount(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
-                    placeholder="مبلغ پرداختی..."
-                    className="w-full px-3.5 py-2 bg-surface border border-stone-300 rounded-lg text-xs font-mono font-bold text-ink outline-hidden focus:border-emerald-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-1">
-                    ⏳ {language === 'fa' ? 'باقی‌مانده (قرض مشتری)' : 'Remaining Balance (باقی‌مانده)'}
-                  </label>
-                  <div className="px-3.5 py-2 bg-surface border border-stone-200 rounded-lg text-xs font-mono font-bold text-rose-600 flex items-center justify-between">
-                    <span>
-                      {Math.max(0, ((Number(quantity) || 1) * (Number(sellingPrice) || 0)) - (Number(paidAmount) || 0)).toLocaleString('en-US')} {currencySymbol}
-                    </span>
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full ${
-                      ((Number(quantity) || 1) * (Number(sellingPrice) || 0)) - (Number(paidAmount) || 0) === 0
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : Number(paidAmount) > 0
-                        ? 'bg-teal-100 text-teal-800'
-                        : 'bg-rose-100 text-rose-800'
-                    }`}>
-                      {((Number(quantity) || 1) * (Number(sellingPrice) || 0)) - (Number(paidAmount) || 0) === 0
-                        ? (language === 'fa' ? 'تصفیه (Paid)' : 'Paid')
-                        : Number(paidAmount) > 0
-                        ? (language === 'fa' ? 'قسمی (Partial)' : 'Partial')
-                        : (language === 'fa' ? 'قرض (Unpaid)' : 'Unpaid')}
-                    </span>
-                  </div>
-                </div>
+              <div className="sale-payment-grid">
+                <label>{t.paidAmount} ({currencySymbol})
+                  <input type="number" min="0" max={quantity * sellingPrice} step="any"
+                    required value={paidAmountInput} onChange={event => setPaidAmount(event.target.value === '' ? '' : event.target.valueAsNumber)} />
+                </label>
+                <dl>
+                  <div><dt>{t.totalAmount}</dt><dd>{(quantity * sellingPrice).toLocaleString()} {currencySymbol}</dd></div>
+                  <div><dt>{t.balanceRemaining}</dt><dd>{Math.max(0, quantity * sellingPrice - paidAmount).toLocaleString()} {currencySymbol}</dd></div>
+                </dl>
               </div>
 
               {/* Customer Selector / Creator */}
@@ -1002,14 +906,13 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                     ))}
                   </select>
 
-                  <input
+                  {!selectedCustomerId && <input
                     type="text"
                     value={customCustomerName}
-                    disabled={!!selectedCustomerId}
                     onChange={e => setCustomCustomerName(e.target.value)}
                     placeholder={language === 'fa' ? 'یا نام مشتری جدید...' : 'Or enter new customer name...'}
-                    className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs font-medium focus:bg-surface outline-hidden disabled:opacity-50"
-                  />
+                    className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs font-medium focus:bg-surface outline-hidden"
+                  />}
                 </div>
 
                 {!selectedCustomerId && (
@@ -1024,6 +927,8 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                 )}
               </div>
 
+              <details className="form-details">
+                <summary>{t.optional} · {t.paymentMethod}</summary>
               {/* Payment Method & Notes */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
@@ -1055,8 +960,10 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                 </div>
               </div>
 
+              </details>
+
               {/* Modal Action Buttons */}
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-stone-100">
+              <div className="form-actions">
                 <button
                   type="button"
                   onClick={() => setIsNewSaleModalOpen(false)}

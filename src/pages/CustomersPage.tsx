@@ -1,3 +1,4 @@
+import { confirmRemoval } from '../lib/confirmRemoval';
 import { normalizeDigits } from '../lib/search';
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
@@ -48,6 +49,7 @@ interface CustomersViewProps {
   selectedCustomerId?: string | null;
   onNewOrderForCustomer: (customer: Customer) => void;
   onViewReceipt: (order: Order) => void;
+  onEditOrder: (order: Order) => void;
   onCustomerUpdated: () => void;
 }
 
@@ -82,6 +84,12 @@ const getMeasurementFieldsForGarment = (fields: MeasurementField[], garmentType:
   return fields.filter(field => !isWaistcoatSpecificMeasurement(field) && !isLowerBodyMeasurement(field));
 };
 
+function belongsToCustomer(record: { customerId?: string; customerPhone?: string }, customer: Customer) {
+  if (record.customerId && record.customerId === customer.id) return true;
+  const phone = normalizeDigits(customer.phone || '').replace(/\D/g, '');
+  return Boolean(phone && normalizeDigits(record.customerPhone || '').replace(/\D/g, '') === phone);
+}
+
 export const CustomersView: React.FC<CustomersViewProps> = ({
   customers,
   orders,
@@ -92,6 +100,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   selectedCustomerId,
   onNewOrderForCustomer,
   onViewReceipt,
+  onEditOrder,
   onCustomerUpdated,
 }) => {
   const t = translations[language];
@@ -190,7 +199,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   // Customer orders
   const activeCustomerOrders = useMemo(() => {
     if (!activeCustomer) return [];
-    return orders.filter(o => o.customerId === activeCustomer.id || Boolean(activeCustomer.phone && o.customerPhone === activeCustomer.phone));
+    return orders.filter(order => belongsToCustomer(order, activeCustomer));
   }, [orders, activeCustomer]);
 
   const measurementGarments = useMemo(() => {
@@ -295,7 +304,15 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   // Open Edit/Add Modal
   const handleOpenEditModal = (cust?: Customer) => {
     if (cust) {
-      setEditingCustomer({ ...cust });
+      const history = orders.filter(order => belongsToCustomer(order, cust))
+        .sort((first, second) => (first.orderDate || first.createdAt).localeCompare(second.orderDate || second.createdAt));
+      const previousMeasurements = Object.assign({}, ...history.flatMap(order => [
+        order.measurements, ...(order.items || []).map(item => item.measurements),
+      ]));
+      setEditingCustomer({
+        ...cust,
+        standardMeasurements: { ...previousMeasurements, ...cust.standardMeasurements },
+      });
     } else {
       setEditingCustomer({
         id: 'cust_' + Date.now(),
@@ -324,7 +341,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
     const cleanedMeasurements: Record<string, string> = {};
     if (editingCustomer.standardMeasurements) {
       Object.entries(editingCustomer.standardMeasurements).forEach(([k, v]) => {
-        const trimmed = String(v || '').trim();
+        const trimmed = String(v ?? '').trim();
         if (trimmed && trimmed !== '-') {
           cleanedMeasurements[k] = trimmed;
         }
@@ -345,7 +362,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
 
   // Delete Customer
   const handleDeleteCustomer = async (cust: Customer) => {
-    if (window.confirm(`${t.confirmDelete} (${cust.name})`)) {
+    if (await confirmRemoval(language, cust.name)) {
       try { await storageService.deleteCustomer(cust.id);
       if (activeCustomer?.id === cust.id) {
         setActiveCustomer(null);
@@ -433,8 +450,8 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                   setSelectedMeasurementGarment(latest?.garmentType || customer.preferredGarmentType || '');
                 }}>{customer.name}</button></th>
                 <td><bdi>{normalizeDigits(customer.phone) || '—'}</bdi></td>
-                <td><button type="button" className="directory-new" aria-label={t.createNewOrderForCustomer} title={t.createNewOrderForCustomer}
-                  onClick={() => onNewOrderForCustomer(customer)}><Scissors size={16}/></button></td>
+                <td><button type="button" className="directory-new" aria-label={t.edit + " · " + customer.name} title={t.edit}
+                  onClick={() => { setActiveCustomer(customer); handleOpenEditModal(customer); }}><Scissors size={16}/></button></td>
               </tr>)}</tbody>
             </table>
             {!filteredCustomers.length && <p className="p-4">{t.noDataFound}</p>}
@@ -845,7 +862,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                   <label className="block font-bold text-muted uppercase tracking-wider mb-1">{t.contactNumber} *</label>
                   <input
                     type="text"
-                    value={editingCustomer.phone}
+                    value={editingCustomer.phone || ''}
                     onChange={e => setEditingCustomer({ ...editingCustomer, phone: e.target.value })}
                     className="w-full px-3 py-2.5 bg-surface-muted border border-line rounded-xl text-xs font-mono focus:outline-hidden focus:border-accent"
                   />
@@ -882,14 +899,20 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                   {t.savedMeasurements} ({t.unitInches})
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {measurementFields
+                  {[...new Map<string, Pick<MeasurementField, "id" | "key" | "labelEn" | "labelFa" | "labelPs">>([
+                    ...measurementFields.map(field => [field.key, field] as const),
+                    ...Object.keys(editingCustomer.standardMeasurements || {})
+                      .filter(key => !measurementFields.some(field => field.key === key))
+                      .map(key => [key, { id: key, key, labelEn: key, labelFa: key, labelPs: key }] as const),
+                  ]).values()]
                     .filter(field => {
                       const label = (language === 'ps' ? field.labelPs : language === 'fa' ? field.labelFa : field.labelEn) || field.labelEn;
                       return field.key && label && label.trim() !== '';
                     })
                     .map(field => {
                       const label = language === 'ps' ? field.labelPs : language === 'fa' ? field.labelFa : field.labelEn;
-                      const val = editingCustomer.standardMeasurements?.[field.key] || '';
+                      const saved = editingCustomer.standardMeasurements?.[field.key];
+                      const val = saved ?? '';
 
                     return (
                       <div key={field.id} className="p-2 bg-surface-muted rounded-lg border border-line">
@@ -901,7 +924,8 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                             const newM = { ...(editingCustomer.standardMeasurements || {}), [field.key]: e.target.value };
                             setEditingCustomer({ ...editingCustomer, standardMeasurements: newM });
                           }}
-                          placeholder="0.0"
+                          aria-label={label}
+                          inputMode="decimal"
                           className="w-full mt-1 px-1.5 py-1 bg-surface border border-line rounded text-xs font-mono font-bold text-center focus:outline-hidden focus:border-accent"
                         />
                       </div>
@@ -909,6 +933,24 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                   })}
                 </div>
               </div>
+
+              {/* Payment information stays linked to the original bill. */}
+              {(activeCustomerOrders.length > 0 || activeCustomerSales.length > 0) && (
+                <section className="customer-edit-payments">
+                  <h4>{t.paymentStatus}</h4>
+                  <ul>
+                    {[...activeCustomerOrders, ...activeCustomerSales].map(record => (
+                      <li key={record.id}>
+                        <div>
+                          <strong>{'orderNumber' in record ? t.orderNumber + ' ' + record.orderNumber : record.productName}</strong>
+                          <span>{t.totalAmount} <bdi>{record.totalAmount}</bdi> · {t.paidAmount} <bdi>{record.paidAmount ?? record.totalAmount}</bdi> · {t.balanceRemaining} <bdi>{record.balanceAmount ?? 0}</bdi></span>
+                        </div>
+                        {'orderNumber' in record && <button type="button" onClick={() => onEditOrder(record)}>{t.editOrder}</button>}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
 
               {/* Notes */}
               <div>

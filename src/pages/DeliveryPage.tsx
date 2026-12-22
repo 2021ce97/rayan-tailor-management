@@ -63,7 +63,7 @@ export default function DeliveryPage({orders, language, currency, onUpdated}: {
       <dl>{[[t.orderNumber,order.orderNumber],[t.customerName,order.customerName],[t.contactNumber,order.customerPhone],
         [t.totalAmount,order.totalAmount+' '+currency],[t.paidAmount,order.paidAmount+' '+currency],[t.balanceRemaining,order.balanceAmount+' '+currency]].map(([label,value]) =>
           <div key={label}><dt>{label}</dt><dd>{value || '—'}</dd></div>)}</dl>
-      <div className="delivery-actions"><label>{paymentLabel}<input type="number" min={order.status === 'delivered' ? 0.01 : 0} max={order.balanceAmount} step=".01" placeholder="0.00" value={amount} onChange={event=>setAmount(event.target.value)}/></label>
+      <div className="delivery-actions"><label>{paymentLabel}<input type="number" min={order.status === 'delivered' ? 0.01 : 0} max={order.balanceAmount} step=".01" value={amount} onChange={event=>setAmount(event.target.value)}/></label>
       <button className="delivery-save" disabled={busy || (order.status === 'delivered' && !Number(amount))}>{order.status === 'delivered' ? paymentLabel : local('Confirm delivery','تأیید تحویل','سپارنه تایید کړئ')}</button>
       <button type="button" disabled={busy} onClick={()=>{setId('');setAmount('');setMessage('');}}>{t.cancel}</button></div>
     </form>}

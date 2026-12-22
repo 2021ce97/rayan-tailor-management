@@ -1,3 +1,4 @@
+import { confirmRemoval } from '../lib/confirmRemoval';
 import React, { useState, useMemo } from 'react';
 import { Fabric, ShopSettings, Language } from '../types';
 import { translations } from '../translations/i18n';
@@ -47,8 +48,8 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
   const [formCode, setFormCode] = useState('');
   const [formColor, setFormColor] = useState('');
   const [formType, setFormType] = useState('');
-  const [formPrice, setFormPrice] = useState<number>(500);
-  const [formStock, setFormStock] = useState<number>(50);
+  const [formPrice, setFormPrice] = useState<number | ''>('');
+  const [formStock, setFormStock] = useState<number | ''>('');
   const [formNotes, setFormNotes] = useState('');
 
   const currencySymbol = language === 'ps' 
@@ -88,8 +89,8 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
     setFormCode(`FAB-${nextNum}`);
     setFormColor('');
     setFormType('نخی لته (Cotton Latha)');
-    setFormPrice(500);
-    setFormStock(50);
+    setFormPrice('');
+    setFormStock('');
     setFormNotes('');
     setIsAddingNew(true);
   };
@@ -100,8 +101,8 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
     setFormCode(fabric.code);
     setFormColor(fabric.color);
     setFormType(fabric.type);
-    setFormPrice(fabric.pricePerMeter);
-    setFormStock(fabric.stockMeters);
+    setFormPrice(fabric.pricePerMeter || '');
+    setFormStock(fabric.stockMeters || '');
     setFormNotes(fabric.notes || '');
     setIsAddingNew(true);
   };
@@ -130,7 +131,7 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
   };
 
   const handleDelete = async (fabric: Fabric) => {
-    if (window.confirm(`${t.confirmDelete} (${fabric.name})`)) {
+    if (await confirmRemoval(language, fabric.name)) {
       try { await storageService.deleteFabric(fabric.id); onFabricUpdated(); }
       catch (error) { alert(error instanceof Error ? error.message : String(error)); }
     }
@@ -455,7 +456,7 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
                     min="0"
                     step="0.5"
                     value={formStock}
-                    onChange={e => setFormStock(Number(e.target.value))}
+                    onChange={e => setFormStock(e.target.value === '' ? '' : e.target.valueAsNumber)}
                     className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-mono font-bold focus:outline-hidden focus:ring-2 focus:ring-accent focus:bg-surface"
                   />
                 </div>
@@ -469,7 +470,7 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
                     min="0"
                     step="10"
                     value={formPrice}
-                    onChange={e => setFormPrice(Number(e.target.value))}
+                    onChange={e => setFormPrice(e.target.value === '' ? '' : e.target.valueAsNumber)}
                     className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-mono font-bold focus:outline-hidden focus:ring-2 focus:ring-accent focus:bg-surface"
                   />
                 </div>
