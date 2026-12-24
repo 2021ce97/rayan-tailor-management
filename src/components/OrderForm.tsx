@@ -1,3 +1,5 @@
+import { ArrowLeft } from 'lucide-react';
+import type { GarmentLine } from '../lib/orderDrafts';
 import { confirmRemoval } from '../lib/confirmRemoval';
 import { type OrderDraft, storeOrderDraft } from '../lib/orderDrafts';
 import { MeasurementGuide } from './MeasurementGuide';
@@ -121,15 +123,18 @@ export const OrderForm: React.FC<OrderFormProps> = ({
     return 'پیراهن و تنبان (Perahan Tunban)';
   };
 
-  const [garmentType, setGarmentType] = useState<string>(() => draft?.values.garmentType ?? defaultGarmentName());
-  const [garmentSelections, setGarmentSelections] = useState<Array<Pick<OrderItem, 'id' | 'garmentType' | 'quantity'>>>(() => {
-    if (draft) return draft.values.garmentSelections;
+  const priceLabel = language === 'en' ? 'Unit price' : language === 'fa' ? 'قیمت واحد' : 'د یوې جامې بیه';
+  const lineTotal = (item: GarmentLine) => Math.round(((item.totalPrice ?? ((item.pricePerUnit ?? 0) * item.quantity)) + Number.EPSILON) * 100) / 100;
+  const [garmentSelections, setGarmentSelections] = useState<GarmentLine[]>(() => {
+    if (draft) return draft.values.garmentSelections.map(item => ({ pricePerUnit: draft.values.totalAmount && !draft.values.garmentSelections.some(line=>line.pricePerUnit != null) ? draft.values.totalAmount / Math.max(1,draft.values.garmentSelections.reduce((sum,line)=>sum+line.quantity,0)) : undefined, measurements: draft.values.measurements, designSelections: draft.values.designSelections, specialInstructions: draft.values.specialInstructions, ...item }));
     if (initialOrder?.items?.length) {
       return initialOrder.items.map((item, index) => {
         const config = garmentTypes.find(g =>
           g.key === item.garmentType || g.nameEn === item.garmentType || g.nameFa === item.garmentType || g.namePs === item.garmentType
         );
         return {
+          ...item,
+          pricePerUnit: item.pricePerUnit ?? (item.totalPrice != null ? item.totalPrice / Math.max(1,item.quantity) : undefined),
           id: item.id || `item_${index + 1}`,
           garmentType: config?.nameEn || item.garmentType,
           quantity: Math.max(1, Number(item.quantity) || 1),
@@ -139,6 +144,10 @@ export const OrderForm: React.FC<OrderFormProps> = ({
     return [{
       id: `item_${Date.now()}`,
       garmentType: defaultGarmentName(),
+      measurements: initialOrder?.measurements || prefilledCustomer?.standardMeasurements || {},
+      designSelections: initialOrder?.designSelections || {},
+      specialInstructions: initialOrder?.specialInstructions,
+      pricePerUnit: initialOrder ? initialOrder.totalAmount / Math.max(1,initialOrder.quantity || 1) : undefined,
       quantity: initialOrder ? Math.max(1, Number(initialOrder.quantity) || 1) : 0,
     }];
   });
@@ -160,20 +169,13 @@ export const OrderForm: React.FC<OrderFormProps> = ({
   const [fabricMeters, setFabricMeters] = useState<number | ''>((draft?.values.fabricMeters ?? initialOrder?.fabricMeters) || '');
 
   const [focusedField, setFocusedField] = useState<string>();
-  // Measurements
-  const [measurements, setMeasurements] = useState<Record<string, string | number>>(draft?.values.measurements ??
-    (initialOrder ? Object.assign({}, initialOrder.measurements, ...(initialOrder.items || []).map(item => item.measurements)) : prefilledCustomer?.standardMeasurements || {})
-  );
-
-  // Design Selections
-  const [designSelections, setDesignSelections] = useState<Record<string, string>>(draft?.values.designSelections ??
-    Object.assign({}, initialOrder?.designSelections, ...(initialOrder?.items || []).map(item => item.designSelections))
-  );
-
-  // Notes & Storage Location
-  const [specialInstructions, setSpecialInstructions] = useState<string>(draft?.values.specialInstructions ??
-    (initialOrder?.specialInstructions || '')
-  );
+  const [activeLineId, setActiveLineId] = useState(() => draft?.values.activeLineId || garmentSelections.find(item=>item.garmentType===draft?.values.garmentType)?.id || garmentSelections[0].id);
+  const activeLine = garmentSelections.find(item => item.id === activeLineId) || garmentSelections[0];
+  const { garmentType, measurements = {}, designSelections = {}, specialInstructions = '' } = activeLine;
+  const [editorOpen, setEditorOpen] = useState(false);
+  const updateLine = (changes: Partial<GarmentLine>) => setGarmentSelections(lines => lines.map(line => line.id === activeLine.id ? {...line,...changes} : line));
+  const setMeasurements = (value: Record<string,string|number>) => updateLine({measurements:value});
+  const setSpecialInstructions = (value:string) => updateLine({specialInstructions:value});
   const [deliveryDate, setDeliveryDate] = useState<string>(draft?.values.deliveryDate ??
     (initialOrder?.deliveryDate || new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10))
   );
@@ -182,13 +184,12 @@ export const OrderForm: React.FC<OrderFormProps> = ({
   );
 
   // Pricing
-  const [totalInput, setTotalInput] = useState<number | ''>(draft ? (draft.values.totalAmount || '') : initialOrder?.totalAmount || '');
   const [paidInput, setPaidInput] = useState<number | ''>(draft ? (draft.values.paidAmount || '') : initialOrder?.paidAmount || '');
-  const totalAmount = Number(totalInput);
+  const totalAmount = garmentSelections.reduce((cents,item)=>cents+Math.round(lineTotal(item)*100),0)/100;
   const paidAmount = Number(paidInput);
 
   const [draftId] = useState(() => draft?.id || initialOrder?.id || 'ord_' + crypto.randomUUID());
-  const values = { orderNumber, customerName, customerPhone, customerWhatsApp, customerId, garmentType, garmentSelections, isCustomerFabric, selectedFabricId, fabricName, fabricColor, fabricMeters: Number(fabricMeters), measurements, designSelections, specialInstructions, deliveryDate, orderDate, totalAmount, paidAmount };
+  const values = { orderNumber, customerName, customerPhone, customerWhatsApp, customerId, garmentType, activeLineId, garmentSelections, isCustomerFabric, selectedFabricId, fabricName, fabricColor, fabricMeters: Number(fabricMeters), measurements, designSelections, specialInstructions, deliveryDate, orderDate, totalAmount, paidAmount };
   const initialValues = useRef(JSON.stringify(values));
   const hasDraft = useRef(Boolean(draft));
   const [draftError, setDraftError] = useState(false);
@@ -256,11 +257,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
         g.nameFa === cust.preferredGarmentType || g.namePs === cust.preferredGarmentType
       );
       const preferredGarment = preferredConfig?.nameEn || cust.preferredGarmentType;
-      setGarmentType(preferredGarment);
-      setGarmentSelections(current => current.some(item => item.garmentType === preferredGarment)
-        ? current
-        : [...current, { id: `item_preferred_${Date.now()}`, garmentType: preferredGarment, quantity: 0 }]
-      );
+      if (garmentSelections.length === 1 && !activeLine.quantity) updateLine({garmentType:preferredGarment});
     }
     setShowCustomerSuggestions(false);
   };
@@ -292,29 +289,33 @@ export const OrderForm: React.FC<OrderFormProps> = ({
   const totalGarmentQuantity = garmentSelections.reduce((sum, item) => sum + item.quantity, 0);
 
   const addOrActivateGarment = (garment: GarmentTypeConfig) => {
-    setGarmentType(garment.nameEn);
-    setGarmentSelections(current => current.some(item => item.garmentType === garment.nameEn)
-      ? current
-      : [...current, { id: `item_${garment.key}_${Date.now()}`, garmentType: garment.nameEn, quantity: 0 }]
-    );
+    if (garmentSelections.length === 1 && !activeLine.quantity && !activeLine.wearer && !activeLine.specialInstructions && !Object.keys(measurements).length && !Object.keys(designSelections).length) {
+      updateLine({garmentType:garment.nameEn});
+      setEditorOpen(true);
+      return;
+    }
+    const line = { id: crypto.randomUUID(), garmentType: garment.nameEn, quantity: 0, measurements:{}, designSelections:{} };
+    setGarmentSelections(current => [...current, line]);
+    setActiveLineId(line.id);
+    setEditorOpen(true);
   };
 
   const updateGarmentQuantity = (id: string, nextQuantity: number) => {
     if (!Number.isSafeInteger(nextQuantity) || nextQuantity < 1 || nextQuantity > 2147483647) return;
     setGarmentSelections(current => current.map(item =>
-      item.id === id ? { ...item, quantity: nextQuantity } : item
+      item.id === id ? { ...item, quantity: nextQuantity, totalPrice: undefined } : item
     ));
   };
 
   const clearGarmentQuantity = (id: string) => {
-    setGarmentSelections(current => current.map(item => item.id === id ? { ...item, quantity: 0 } : item));
+    setGarmentSelections(current => current.map(item => item.id === id ? { ...item, quantity: 0, totalPrice: undefined } : item));
   };
 
   const removeGarment = async (id: string) => {
     if (garmentSelections.length <= 1 || !await confirmRemoval(language, garmentSelections.find(item => item.id === id)?.garmentType || id)) return;
     const next = garmentSelections.filter(item => item.id !== id);
     setGarmentSelections(next);
-    if (!next.some(item => item.garmentType === garmentType)) setGarmentType(next[0].garmentType);
+    if (activeLine.id === id) setActiveLineId(next[0].id);
   };
 
   // Filtered measurement fields
@@ -324,6 +325,22 @@ export const OrderForm: React.FC<OrderFormProps> = ({
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   }, [measurementFields, activeGarmentKey]);
 
+  const copyMeasurements = (sourceId: string) => {
+    const source = garmentSelections.find(line => line.id === sourceId);
+    if (!source?.measurements) return;
+    const sourceValues = source.measurements;
+    const next = {...measurements};
+    for (const field of filteredMeasurementFields) {
+      if (next[field.key] !== undefined && next[field.key] !== '') continue;
+      const suffix = field.key.replace(field.garmentCategory + '_', '');
+      const original = measurementFields.find(candidate =>
+        sourceValues[candidate.key] !== undefined && sourceValues[candidate.key] !== '' &&
+        (candidate.key === field.key || (['shoulder','collar','chest','waist','hip'].includes(suffix) && candidate.key.replace(candidate.garmentCategory + '_', '') === suffix))
+      );
+      if (original) next[field.key] = sourceValues[original.key];
+    }
+    updateLine({measurements:next, wearer:activeLine.wearer || source.wearer});
+  };
   const activeField = filteredMeasurementFields.find(field => field.id === focusedField);
 
   // Filtered design categories
@@ -366,6 +383,10 @@ export const OrderForm: React.FC<OrderFormProps> = ({
       setSaveError(language === 'fa' ? 'تعداد هر لباس را وارد کنید.' : language === 'ps' ? 'د هرې جامې شمېر ولیکئ.' : 'Enter a quantity for each garment.');
       return;
     }
+    if (garmentSelections.some(item=>item.pricePerUnit == null || !Number.isFinite(item.pricePerUnit) || item.pricePerUnit < 0)) {
+      setSaveError(language==='en'?'Enter a unit price for each garment.':language==='fa'?'قیمت واحد هر لباس را وارد کنید.':'د هرې جامې بیه ولیکئ.');
+      return;
+    }
     if (totalGarmentQuantity > 2147483647) {
       setSaveError(language === 'fa' ? 'تعداد لباس بیش از حد زیاد است.' : language === 'ps' ? 'د جامو شمېر ډېر زیات دی.' : 'The total garment quantity is too large.');
       return;
@@ -377,10 +398,10 @@ export const OrderForm: React.FC<OrderFormProps> = ({
     setIsSaving(true);
     setSaveError('');
     try {
-      const unitPrice = totalGarmentQuantity > 0 ? (Number(totalAmount) || 0) / totalGarmentQuantity : 0;
       const savedItems: OrderItem[] = garmentSelections.map(item => {
         const config = garmentTypes.find(g => g.nameEn === item.garmentType || g.nameFa === item.garmentType || g.namePs === item.garmentType || g.key === item.garmentType);
         const garmentKey = config?.key;
+        const {measurements = {}, designSelections = {}, specialInstructions = ''} = item;
         const itemMeasurements = Object.fromEntries(
           measurementFields
             .filter(field => field.garmentCategory === garmentKey || field.garmentCategory === 'all')
@@ -393,14 +414,17 @@ export const OrderForm: React.FC<OrderFormProps> = ({
             return category?.garmentCategory === garmentKey || category?.garmentCategory === 'all';
           })
         );
+        // Keep historical fields on their original line when shop settings change.
+        const original = initialOrder?.items?.find(previous => previous.id === item.id);
         return {
           id: item.id,
+          wearer: item.wearer,
           garmentType: config?.nameEn || item.garmentType,
           quantity: item.quantity,
-          pricePerUnit: unitPrice,
-          totalPrice: unitPrice * item.quantity,
-          measurements: itemMeasurements,
-          designSelections: itemDesignSelections,
+          pricePerUnit: item.pricePerUnit ?? 0,
+          totalPrice: lineTotal(item),
+          measurements: Object.fromEntries(Object.entries({...original?.measurements,...itemMeasurements}).filter(([key])=>measurements[key] !== '')) ,
+          designSelections: {...original?.designSelections, ...itemDesignSelections},
           fabricNotes: [fabricName, fabricColor].filter(Boolean).join(' - ') || undefined,
           specialInstructions: specialInstructions || undefined,
         };
@@ -420,9 +444,9 @@ export const OrderForm: React.FC<OrderFormProps> = ({
         fabricColor: fabricColor,
         fabricMeters: isCustomerFabric ? undefined : Number(fabricMeters) || 0,
         isCustomerFabric: isCustomerFabric,
-        measurements,
-        designSelections,
-        specialInstructions,
+        measurements: savedItems[0].measurements,
+        designSelections: savedItems[0].designSelections,
+        specialInstructions: savedItems.length === 1 ? savedItems[0].specialInstructions : undefined,
         cabinetSlot: initialOrder?.cabinetSlot,
         items: savedItems,
         materialCost: initialOrder?.materialCost ?? null,
@@ -651,7 +675,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                 if (selected) addOrActivateGarment(selected);
               }}>
               <option value="" disabled>{language === 'fa' ? 'افزودن نوع لباس' : language === 'ps' ? 'د جامې ډول زیات کړئ' : 'Add garment type'}</option>
-              {garmentTypes.filter(garment => !garmentSelections.some(item => item.garmentType === garment.nameEn)).map(garment =>
+              {garmentTypes.map(garment =>
                 <option key={garment.key} value={garment.key}>{language === 'fa' ? garment.nameFa : language === 'ps' ? garment.namePs : garment.nameEn}</option>
               )}
             </select>
@@ -660,12 +684,12 @@ export const OrderForm: React.FC<OrderFormProps> = ({
               {garmentSelections.map(item => {
                 const config = garmentTypes.find(g => g.nameEn === item.garmentType);
                 const itemName = config ? (language === 'ps' ? config.namePs : language === 'fa' ? config.nameFa : config.nameEn) : item.garmentType;
-                const isActive = item.garmentType === garmentType;
+                const isActive = item.id === activeLine.id;
                 return (
-                  <div key={item.id} className={`rounded-xl border p-2.5 transition ${isActive ? 'border-teal-400 bg-teal-50 ring-1 ring-teal-200' : 'border-stone-200 bg-surface'}`}>
+                  <div key={item.id} className={`garment-line rounded-xl border p-2.5 transition ${isActive ? 'border-teal-400 bg-teal-50 ring-1 ring-teal-200' : 'border-stone-200 bg-surface'}`}>
                     <div className="flex items-center justify-between gap-2 mb-2">
-                      <button type="button" onClick={() => setGarmentType(item.garmentType)} className="min-w-0 text-start cursor-pointer">
-                        <span className="block truncate text-xs font-extrabold text-stone-900">{itemName}</span>
+                      <button type="button" onClick={() => { setActiveLineId(item.id); setEditorOpen(true); }} className="garment-open min-w-0 text-start cursor-pointer">
+                        <span className="block truncate text-xs font-extrabold text-stone-900">{itemName} · {item.wearer || garmentSelections.indexOf(item)+1}</span>
                         <span className="text-[10px] text-stone-500">{isActive ? (language === 'en' ? 'Editing now' : language === 'fa' ? 'در حال ویرایش' : 'اوس سمول کېږي') : (language === 'en' ? 'Select to edit' : language === 'fa' ? 'برای ویرایش انتخاب کنید' : 'د سمون لپاره وټاکئ')}</span>
                       </button>
                       {garmentSelections.length > 1 && (
@@ -690,6 +714,13 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                           aria-label={language === 'fa' ? 'زیاد کردن تعداد' : language === 'ps' ? 'شمېر زیات کړئ' : 'Increase quantity'}><Plus className="h-4 w-4" /></button>
                       </div>
                     </div>
+                    <label className="line-price"><span>{priceLabel} ({currencySymbol})</span>
+                      <input type="number" min="0" step="any" inputMode="decimal" aria-label={[priceLabel,itemName,item.wearer || garmentSelections.indexOf(item)+1].join(' · ')} value={item.pricePerUnit ?? ''} onChange={e=>{
+                        const pricePerUnit = e.target.value === '' ? undefined : e.target.valueAsNumber;
+                        setGarmentSelections(lines=>lines.map(line=>line.id===item.id ? {...line,pricePerUnit,totalPrice:undefined} : line));
+                      }}/>
+                    </label>
+                    <div className="line-subtotal">{t.totalAmount} <strong>{lineTotal(item).toLocaleString()} {currencySymbol}</strong></div>
                   </div>
                 );
               })}
@@ -910,6 +941,9 @@ export const OrderForm: React.FC<OrderFormProps> = ({
             </div>
           )}
         </section>
+{editorOpen && <dialog className="garment-editor" aria-label={localizedActiveGarmentName} ref={node=>{ if (node && !node.open) node.showModal(); }} onCancel={()=>setEditorOpen(false)} onKeyDown={e=>{if(e.key==="Enter" && e.target instanceof HTMLInputElement)e.preventDefault();}}><header><strong>{localizedActiveGarmentName} · {activeLine.wearer || garmentSelections.indexOf(activeLine)+1}</strong><button type="button" aria-label={language==='en'?'Back to bill':language==='fa'?'بازگشت به بل':'بل ته ستنېدل'} onClick={()=>setEditorOpen(false)}><ArrowLeft size={18}/></button></header>
+<label>{language==='en'?'Wearer name (optional)':language==='fa'?'نام پوشنده (اختیاری)':'د اغوستونکي نوم (اختیاري)'}<input value={activeLine.wearer || ''} onChange={e=>updateLine({wearer:e.target.value})}/></label>
+{garmentSelections.some(line=>line.id!==activeLine.id && Object.keys(line.measurements || {}).length>0) && <label>{language==='en'?'Copy matching measurements from':language==='fa'?'کاپی اندازه‌های مشترک از':'ورته اندازې کاپي کړئ'} <select value="" onChange={e=>copyMeasurements(e.target.value)}><option value="">—</option>{garmentSelections.map((line,i)=>line.id!==activeLine.id && Object.keys(line.measurements || {}).length>0 && <option key={line.id} value={line.id}>{i+1}. {line.wearer} · {line.garmentType}</option>)}</select></label>}
 <section id="order-measurements" className="ui-panel tone-violet bg-surface p-3 sm:p-3.5 rounded-2xl border border-stone-200 shadow-xs space-y-2.5">
           <div className="flex flex-wrap items-center justify-between border-b border-stone-100 pb-3 gap-2">
             <div className="flex items-center gap-2 text-stone-900 font-extrabold text-sm">
@@ -963,7 +997,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                       value={val}
                       onChange={e => {
                         const v = e.target.value;
-                        setMeasurements(prev => ({ ...prev, [field.key]: v }));
+                        setMeasurements({ ...measurements, [field.key]: v });
                       }}
                       inputMode="decimal"
                       aria-label={label}
@@ -1008,7 +1042,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                     {title}
                   </label>
 
-                  {cat.options.length > 0 && <select aria-label={title} className="w-full rounded-lg border p-2" value={currentVal} onChange={e=>setDesignSelections(prev=>({...prev,[cat.key]:e.target.value}))}>
+                  {cat.options.length > 0 && <select aria-label={title} className="w-full rounded-lg border p-2" value={currentVal} onChange={e=>updateLine({designSelections:{...designSelections,[cat.key]:e.target.value}})}>
                     <option value="">—</option>
                     {currentVal && !cat.options.some(opt=>[opt.nameEn,opt.nameFa,opt.namePs].includes(currentVal)) && <option>{currentVal}</option>}
                     {cat.options.map(opt=><option key={opt.id} value={[opt.nameEn,opt.nameFa,opt.namePs].includes(currentVal) ? currentVal : language==='ps'?opt.namePs:language==='fa'?opt.nameFa:opt.nameEn}>{language==='ps'?opt.namePs:language==='fa'?opt.nameFa:opt.nameEn}</option>)}
@@ -1018,11 +1052,9 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                     <input
                       type="text"
                       value={currentVal}
-                      onChange={e => setDesignSelections(prev => ({
-                        ...prev,
-                        [cat.key]: e.target.value
-                      }))}
-                      placeholder={language === 'fa' ? 'یا تایپ دیزاین خاص...' : 'Or type custom style...'}
+                      onChange={e => updateLine({designSelections:{...designSelections,[cat.key]:e.target.value}})}
+                      aria-label={title}
+                      placeholder={cat.options.length ? (language === 'fa' ? 'مدل دلخواه' : language === 'ps' ? 'خپل ډیزاین' : 'Custom style') : undefined}
                       className="w-full px-3 py-1.5 bg-surface border border-stone-200 rounded-lg text-xs focus:outline-hidden focus:border-teal-600"
                     />
                   )}
@@ -1045,6 +1077,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
           </div>
         </section>
 
+</dialog>}
 <section id="order-delivery" className="ui-panel tone-slate bg-surface p-3 sm:p-3.5 rounded-2xl border border-stone-200 shadow-xs space-y-3">
           <div className="flex items-center gap-2 text-stone-900 font-extrabold text-sm border-b border-stone-100 pb-3">
             <span className="w-1.5 h-5 bg-teal-600 rounded-full inline-block" />
@@ -1121,8 +1154,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                 <input
                   type="number"
                   aria-label={t.totalAmount}
-                  min="0" step="any" value={totalInput}
-                  onChange={e => setTotalInput(e.target.value === '' ? '' : e.target.valueAsNumber)}
+                  readOnly value={garmentSelections.some(item=>item.pricePerUnit != null) ? totalAmount : ''}
                   className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-base font-mono font-black text-stone-900 focus:bg-surface focus:border-teal-600 outline-hidden"
                 />
                 <span className="absolute end-3 top-3 text-xs text-stone-500 font-bold">

@@ -683,3 +683,32 @@ body:lang(fa), body:lang(ps), .rayan-tracking:is(:lang(fa),:lang(ps)) { font-fam
 .overview-charts figure div{display:grid;grid-template-columns:1fr auto;gap:.1rem .5rem;margin:.4rem 0;font-size:.84rem}
 .overview-charts meter{width:100%;grid-column:1/-1;accent-color:#136456}
 .order-delete-dialog form>p+footer{margin-top:1.25rem}
+
+/* Keep each measurement label beside its entry, including on narrow screens. */
+.measurement-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-content: start;
+}
+.measurement-grid > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(4rem, .8fr);
+  align-items: center;
+  gap: .45rem;
+  padding: .3rem .5rem;
+}
+.measurement-grid > div > div { margin: 0; min-width: 0; }
+.measurement-grid > div > div:first-child { flex-wrap: wrap; gap: .2rem; }
+.measurement-grid input { width: 100%; }
+
+.garment-editor{grid-column:1/-1;display:grid;gap:.75rem;background:#f1f6f5;padding:1rem;border:1px solid #94b5af;border-radius:1rem}.garment-editor header{display:flex;align-items:center;justify-content:space-between;gap:.5rem}.garment-editor header button{background:#17665a;color:white;border-radius:.5rem;padding:.65rem}.garment-editor>label input{display:block;width:100%;max-width:24rem;padding:.5rem;border:1px solid #8da49e;border-radius:.5rem;background:white}
+
+dialog.garment-editor{margin:auto;width:min(54rem,calc(100% - 1rem));max-height:94dvh;overflow:auto}dialog.garment-editor::backdrop{background:#102b2ab3}dialog.garment-editor header{position:sticky;top:-1rem;z-index:2;background:#f1f6f5;padding:.5rem 0}
+
+.garment-line{position:relative}.garment-line .garment-open:after{content:"";position:absolute;inset:0;border-radius:inherit}.garment-line button:not(.garment-open),.garment-line .garment-stepper{position:relative;z-index:1}.tailor-sheet-page+.tailor-sheet-page{break-before:page}
+
+.nav-back,.combined-export button{padding:.6rem;border:1px solid #9dbab3;border-radius:.6rem;background:white}.nav-back{flex-shrink:0}:dir(rtl) .nav-back svg{transform:rotate(180deg)}
+.account-matches{position:absolute;inset-inline:0;top:100%;background:white;z-index:40;max-height:40vh;overflow:auto;box-shadow:0 6px 12px #16333126}.account-matches button{display:block;width:100%;text-align:start;padding:.55rem;border-bottom:1px solid #ddd}
+.combined-export{display:flex;flex-wrap:wrap;gap:.45rem}.export-sheets{position:fixed;left:-10000px;top:0;width:180mm;pointer-events:none}
+@media(max-width:767px){header:has(.global-search){padding-bottom:2.8rem;position:relative}.global-search{position:absolute;bottom:.25rem;inset-inline:1rem;width:auto}.directory-table{overflow:auto}.directory-table td,.directory-table th{overflow-wrap:anywhere}}
+
+.line-price,.line-subtotal{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.35rem;margin-top:.5rem;font-size:.78rem}.line-price{position:relative;z-index:1}.line-price input{width:7rem;max-width:100%;padding:.45rem;border:1px solid #91afa8;background:white;border-radius:.5rem}.line-subtotal{border-top:1px solid #bbd1cb;padding-top:.4rem}

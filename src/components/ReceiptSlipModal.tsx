@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { normalizeDigits } from '../lib/search';
 import React, { useRef, useState, useEffect } from 'react';
 import { 
@@ -53,6 +54,8 @@ const humanizeStoredKey = (key: string) => key
   .replace(/\b\w/g, character => character.toUpperCase());
 
 interface ReceiptSlipModalProps {
+  orders?: Order[];
+  sheetsOnly?: boolean;
   order: Order;
   shopSettings: ShopSettings;
   measurementFields?: MeasurementField[];
@@ -161,7 +164,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
   measurementFields = [],
   designCategories = [],
   language,
-  initialMode = 'tailor',
+  initialMode = 'tailor', orders = [], sheetsOnly = false,
   onClose,
 }) => {
   const t = translations[language];
@@ -179,6 +182,10 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
 
   // References for printable DOM elements
   const mainPrintRef = useRef<HTMLDivElement>(null);
+  const allSheetsRef = useRef<HTMLDivElement>(null);
+  const [exportOrder,setExportOrder] = useState<Order|null>(null);
+  const [exportError,setExportError] = useState('');
+  const exportRef = useRef<HTMLDivElement>(null);
   const tailorPrintRef = useRef<HTMLDivElement>(null);
   const customerPrintRef = useRef<HTMLDivElement>(null);
 
@@ -284,20 +291,27 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
           : item.designSelections;
         return {
           id: item.id,
-          name: localizeGarmentType(item.garmentType),
+          name: [localizeGarmentType(item.garmentType),item.wearer].filter(Boolean).join(' · '),
+          notes: item.specialInstructions,
           quantity: item.quantity,
+          unitPrice:item.pricePerUnit, amount:item.totalPrice,
           measurements: buildMeasurementEntries(measurementSnapshot),
           designs: buildDesignEntries(designSnapshot),
         };
       })
     : order.garmentType.split(/\s*\+\s*/).map((garmentType, index) => ({
         id: `legacy-${index}`,
+        unitPrice:order.garmentType.includes('+') ? undefined : order.totalAmount / Math.max(1,order.quantity || 1),
+        amount:order.garmentType.includes('+') ? undefined : order.totalAmount,
+        notes: order.specialInstructions,
         name: localizeGarmentType(garmentType),
         quantity: index === 0 ? (order.quantity || 1) : 1,
         measurements: index === 0 ? activeMeasurements : [],
         designs: index === 0 ? activeDesignItems : [],
       }));
 
+  const [sheetIndex,setSheetIndex] = useState(0);
+  const sheet = receiptItems[sheetIndex] || receiptItems[0];
   // Formatting delivery date with time
   const formattedDeliveryDate = order.deliveryDate ? order.deliveryDate : '';
   const orderDateWithTime = order.orderDate || order.createdAt?.slice(0, 10) || new Date().toISOString().slice(0, 10);
@@ -322,12 +336,13 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
 
   // Download PDF
   const handleDownloadPdf = async (modeToDownload: ReceiptSlipMode = activeMode) => {
+    if (activeMode !== modeToDownload) flushSync(() => setActiveMode(modeToDownload));
     let targetEl: HTMLElement | null = null;
     let typeSuffix = 'Slip';
 
     if (modeToDownload === 'tailor') {
       targetEl = tailorPrintRef.current || mainPrintRef.current;
-      typeSuffix = 'Tailor_Slip';
+      typeSuffix = 'Tailor_Slip_' + (sheetIndex + 1);
     } else if (modeToDownload === 'customer') {
       targetEl = customerPrintRef.current || mainPrintRef.current;
       typeSuffix = 'Customer_Receipt';
@@ -354,7 +369,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
   // ==========================================
   // RENDER: Tailor Work Slip Component
   // ==========================================
-  const renderTailorSlip = (ref?: React.RefObject<HTMLDivElement | null>) => (
+  const renderTailorSlip = (ref?: React.RefObject<HTMLDivElement | null>, selectedSheet = sheet) => (
     <div 
       ref={ref}
       className="tailor-slip-sheet bg-white text-[#1A1A1A] p-3 text-xs border-2 border-stone-950 font-sans shadow-xs relative select-text"
@@ -399,7 +414,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
 
       {/* One clear measurement block per garment, matching the paper workflow. */}
       <div className="space-y-1.5 mb-1.5">
-        {receiptItems.map(item => {
+        {[selectedSheet].map(item => {
           const rowCount = Math.max(item.measurements.length, item.designs.length);
           const rows = Array.from({ length: rowCount }, (_, index) => ({
             measurement: item.measurements[index],
@@ -454,10 +469,10 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
         )}
       </div>
 
-      {order.specialInstructions?.trim() && (
+      {(selectedSheet.notes ?? order.specialInstructions)?.trim() && (
         <div className="border-2 border-stone-950 p-2 text-[10px] font-semibold text-stone-950 mb-1.5 leading-relaxed">
           <span className="font-black block text-[9px] mb-1">{dict.tailorNotes}:</span>
-          <span>{order.specialInstructions}</span>
+          <span>{selectedSheet.notes ?? order.specialInstructions}</span>
         </div>
       )}
 
@@ -570,12 +585,8 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
           </div>
         </div>
         <div className="bg-white px-2 py-1">
-          <div className="flex items-start gap-2">
-            <span className="text-stone-700 text-[9px] shrink-0">{dict.garments}:</span>
-            <div className="flex flex-1 flex-wrap justify-end gap-x-3 gap-y-0.5">
-              {receiptItems.map(item => <span key={item.id} className="font-black text-stone-950 text-[10px]">{item.name} <b className="font-mono">× {item.quantity}</b></span>)}
-            </div>
-          </div>
+          <table className="w-full text-[10px] border-collapse"><thead><tr className="bg-stone-100">{[dict.garments,dict.quantity,language==='en'?'Unit price':language==='fa'?'قیمت واحد':'د یوې جامې بیه',t.totalAmount].map(label=><th key={label} className="border p-1 text-start">{label}</th>)}</tr></thead>
+            <tbody>{receiptItems.map(item=><tr key={item.id}>{[item.name,item.quantity,item.unitPrice?.toLocaleString(undefined,{maximumFractionDigits:2}) ?? '—',item.amount?.toLocaleString(undefined,{maximumFractionDigits:2}) ?? '—'].map((value,i)=><td key={i} className="border p-1">{value}</td>)}</tr>)}</tbody></table>
         </div>
       </div>
 
@@ -639,6 +650,31 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
     </div>
   );
 
+  const downloadSheets = async (records: Order[]) => {
+    setIsGeneratingPdf(true);
+    setExportError('');
+    try {
+      const [{default:PDF},{toPng}] = await Promise.all([import('jspdf'),import('html-to-image')]);
+      const pdf = new PDF({unit:'mm',format:printFormat});
+      let page = 0;
+      for (const record of records) {
+        flushSync(()=>setExportOrder(record));
+        await document.fonts.ready;
+        const root = exportRef.current!;
+        for(let attempt=0;attempt<50 && root.querySelector('[data-qr-loading="true"]');attempt++) await new Promise(resolve=>setTimeout(resolve,50));
+        for(const node of root.querySelectorAll<HTMLElement>('.tailor-slip-sheet')){
+          const image = await toPng(node,{pixelRatio:2,backgroundColor:'#fff'});
+          if(page++) pdf.addPage();
+          const scale=Math.min((pdf.internal.pageSize.getWidth()-8)/node.offsetWidth,(pdf.internal.pageSize.getHeight()-8)/node.offsetHeight);
+          pdf.addImage(image,'PNG',4,4,node.offsetWidth*scale,node.offsetHeight*scale);
+        }
+      }
+      if (!page) throw Error(t.noDataFound);
+      pdf.save(records.length===1 ? 'Tailor-'+records[0].orderNumber+'.pdf' : 'All-tailor-orders.pdf');
+    } catch(error) { setExportError(String(error)); }
+    finally {setExportOrder(null);setIsGeneratingPdf(false);}
+  };
+  if(sheetsOnly) return <>{receiptItems.map(item=><div key={item.id}>{renderTailorSlip(undefined,item)}</div>)}</>;
   return (
     <div 
       data-print-format={printFormat} 
@@ -764,7 +800,17 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
             PREVIEW AREA (Scrollable)
            ========================================== */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-surface-muted flex flex-col items-center justify-start gap-6">
-          {/* Active Main Printable Container */}
+          {activeMode==='tailor' && receiptItems.length>1 && <label>{t.tailorWorkSlip} <select value={sheetIndex} onChange={e=>setSheetIndex(Number(e.target.value))}>{receiptItems.map((item,index)=><option key={item.id} value={index}>{index+1}. {item.name} × {item.quantity}</option>)}</select></label>}
+          {activeMode==='tailor' && receiptItems.length>1 && <>
+            <button type="button" className="rounded-lg bg-teal-700 px-4 py-2 text-white" onClick={()=>handlePrint(allSheetsRef.current)}>{language==='en'?'Print all tailor sheets':language==='fa'?'چاپ همه برگه‌های خیاط':'د خیاط ټولې پاڼې چاپ کړئ'} ({receiptItems.length})</button>
+            <div hidden><div ref={allSheetsRef}>{receiptItems.map(item=><div className="tailor-sheet-page" key={item.id}>{renderTailorSlip(undefined,item)}</div>)}</div></div>
+          </>}
+          {activeMode==='tailor' && <div className="combined-export">
+            <button type="button" disabled={isGeneratingPdf} onClick={()=>downloadSheets([order])}>{language==='en'?'PDF · All sheets for this bill':language==='fa'?'PDF · همه برگه‌های این بل':'PDF · د دې بل ټولې پاڼې'}</button>
+            {orders.length>1 && <button type="button" disabled={isGeneratingPdf} onClick={()=>downloadSheets(orders)}>{language==='en'?'PDF · All orders':language==='fa'?'PDF · همه سفارش‌ها':'PDF · ټول فرمایشونه'} ({orders.length})</button>}
+            {exportError && <p role="alert">{exportError}</p>}
+          </div>}
+          {exportOrder && <div aria-hidden="true" className="export-sheets" ref={exportRef}><ReceiptSlipModal sheetsOnly order={exportOrder} {...{language,shopSettings,measurementFields,designCategories,onClose}}/></div>}
           <div ref={mainPrintRef} className="print-main-wrapper flex flex-col gap-6 w-full items-center">
             {activeMode === 'tailor' && renderTailorSlip(tailorPrintRef)}
             {activeMode === 'customer' && renderCustomerReceipt(customerPrintRef)}

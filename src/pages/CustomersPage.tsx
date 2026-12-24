@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { confirmRemoval } from '../lib/confirmRemoval';
 import { normalizeDigits } from '../lib/search';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -47,7 +48,6 @@ interface CustomersViewProps {
   shopSettings: ShopSettings;
   language: Language;
   selectedCustomerId?: string | null;
-  onNewOrderForCustomer: (customer: Customer) => void;
   onViewReceipt: (order: Order) => void;
   onEditOrder: (order: Order) => void;
   onCustomerUpdated: () => void;
@@ -85,7 +85,7 @@ const getMeasurementFieldsForGarment = (fields: MeasurementField[], garmentType:
 };
 
 function belongsToCustomer(record: { customerId?: string; customerPhone?: string }, customer: Customer) {
-  if (record.customerId && record.customerId === customer.id) return true;
+  if (record.customerId) return record.customerId === customer.id;
   const phone = normalizeDigits(customer.phone || '').replace(/\D/g, '');
   return Boolean(phone && normalizeDigits(record.customerPhone || '').replace(/\D/g, '') === phone);
 }
@@ -98,7 +98,6 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   shopSettings,
   language,
   selectedCustomerId,
-  onNewOrderForCustomer,
   onViewReceipt,
   onEditOrder,
   onCustomerUpdated,
@@ -111,19 +110,11 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
     selectedCustomerId ? (customers || []).find(c => c.id === selectedCustomerId) || null : null
   );
 
-  // Sync selected customer from props (e.g. when clicked from Dashboard order row)
-  useEffect(() => {
-    if (selectedCustomerId) {
-      const match = (customers || []).find(c => c.id === selectedCustomerId);
-      if (match) {
-        setActiveCustomer(match);
-      }
-    }
-  }, [selectedCustomerId, customers]);
+
   const [isEditingModalOpen, setIsEditingModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [historyTab, setHistoryTab] = useState<'all' | 'orders' | 'products'>('all');
-  const [customerTypeFilter, setCustomerTypeFilter] = useState<'all' | 'tailoring' | 'products'>('all');
+  const [customerTypeFilter, setCustomerTypeFilter] = useState<'all' | 'tailoring' | 'products'>('tailoring');
   const [selectedMeasurementGarment, setSelectedMeasurementGarment] = useState('');
 
   // Currency
@@ -163,18 +154,27 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
     return Array.from(directory.values());
   }, [customers, productSales, language]);
 
+  useEffect(() => {
+    if (selectedCustomerId) {
+      const match = allCustomers.find(c => c.id === selectedCustomerId);
+      if (match) {
+        setActiveCustomer(match);
+      }
+    }
+  }, [selectedCustomerId, allCustomers]);
+  const saleBelongs = (sale: ProductSale, person: Customer) => belongsToCustomer(sale,person) || (!sale.customerId && !sale.customerPhone && person.id==='retail_'+sale.id);
+  const accountBalance = (customer: Customer) => {
+    const records = customerTypeFilter === 'products' ? productSales.filter(s=>saleBelongs(s,customer)) : orders.filter(o=>belongsToCustomer(o,customer));
+    return records.reduce((sum,r)=>sum+Number(r.balanceAmount || 0),0);
+  };
   // Filtered Customers: search by Name, Phone, or Past Order Number!
   const filteredCustomers = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     const matchesCustomerType = (cust: Customer) => {
       if (customerTypeFilter === 'all') return true;
       const hasTailoringOrders = orders.some(order => order.customerId === cust.id || Boolean(cust.phone && order.customerPhone === cust.phone));
-      const hasProductSales = productSales.some(sale =>
-        sale.customerId === cust.id ||
-        (sale.customerPhone && cust.phone && sale.customerPhone === cust.phone) ||
-        (sale.customerName && cust.name && searchText(sale.customerName.trim()) === searchText(cust.name.trim()))
-      );
-      return customerTypeFilter === 'tailoring' ? hasTailoringOrders : hasProductSales;
+      const hasProductSales = productSales.some(sale => saleBelongs(sale,cust));
+      return customerTypeFilter === 'tailoring' ? hasTailoringOrders || !hasProductSales : hasProductSales;
     };
     if (!q) return allCustomers.filter(matchesCustomerType);
 
@@ -276,11 +276,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   // Customer product purchases
   const activeCustomerSales = useMemo(() => {
     if (!activeCustomer) return [];
-    return (productSales || []).filter(s => 
-      s.customerId === activeCustomer.id || 
-      (s.customerPhone && activeCustomer.phone && s.customerPhone === activeCustomer.phone) ||
-      (s.customerName && activeCustomer.name && searchText(s.customerName.trim()) === searchText(activeCustomer.name.trim()))
-    );
+    return productSales.filter(sale=>saleBelongs(sale,activeCustomer));
   }, [productSales, activeCustomer]);
 
   // Combined statistics for active customer profile
@@ -292,7 +288,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
 
     return {
       totalOrderSpend,
-      totalOrderBalance,
+      totalOrderBalance: totalOrderBalance + activeCustomerSales.reduce((sum,s)=>sum+Number(s.balanceAmount || 0),0),
       totalProductSpend,
       grandTotalSpend,
       ordersCount: activeCustomerOrders.length,
@@ -384,12 +380,13 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           </div>
 
         </div>
+        <button type="button" className="ui-button" onClick={()=>handleOpenEditModal()}>{language==='en'?'Add customer':language==='fa'?'افزودن مشتری':'پېرودونکی زیات کړئ'}</button>
       </div>
 
       {/* Main 2-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* LEFT COLUMN: Customer Search & List (5 Cols) */}
-        <div className="lg:col-span-5 space-y-4">
+        <div className={activeCustomer ? "hidden" : "lg:col-span-12 space-y-4"}>
           {/* Search Box */}
           <div className="bg-surface p-4 rounded-2xl border border-line shadow-xs">
             <div className="relative">
@@ -411,14 +408,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               )}
             </div>
             <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-xl mt-3 text-[11px] font-bold">
-              <button
-                type="button"
-                aria-pressed={customerTypeFilter === 'all'}
-                onClick={() => { setCustomerTypeFilter('all'); setActiveCustomer(null); }}
-                className={`flex-1 px-2.5 py-1.5 rounded-lg cursor-pointer ${customerTypeFilter === 'all' ? 'bg-surface text-ink shadow-xs' : 'text-stone-600'}`}
-              >
-                {t.all}
-              </button>
+
               <button
                 type="button"
                 aria-pressed={customerTypeFilter === 'tailoring'}
@@ -435,23 +425,23 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                 className={`flex-1 px-2.5 py-1.5 rounded-lg cursor-pointer flex items-center justify-center gap-1 ${customerTypeFilter === 'products' ? 'bg-surface text-ink shadow-xs' : 'text-stone-600'}`}
               >
                 <ShoppingBag className="w-3 h-3 text-emerald-600" />
-                <span>{t.products}</span>
+                <span>{language==='en'?'Retail':language==='fa'?'فروشگاه':'پرچون'}</span>
               </button>
             </div>
           </div>
 
           <div className="directory-table">
             <table className="ui-table tone-sage strong-table">
-              <thead><tr><th scope="col">{t.customer}</th><th scope="col">{t.contactNumber}</th><th scope="col">{t.actions}</th></tr></thead>
-              <tbody>{filteredCustomers.map(customer => <tr key={customer.id} data-selected={activeCustomer?.id === customer.id}>
+              <thead><tr><th scope="col">{t.customer}</th><th scope="col">{t.contactNumber}</th><th scope="col">{t.balanceRemaining}</th><th scope="col">{t.actions}</th></tr></thead>
+              <tbody>{[...filteredCustomers].sort((a,b)=>accountBalance(b)-accountBalance(a)||a.name.localeCompare(b.name)).map(customer => <tr key={customer.id} data-selected={activeCustomer?.id === customer.id}>
                 <th scope="row"><button type="button" aria-pressed={activeCustomer?.id === customer.id} onClick={() => {
                   setActiveCustomer(customer);
                   const latest = orders.find(order => order.customerId === customer.id || Boolean(customer.phone && order.customerPhone === customer.phone));
                   setSelectedMeasurementGarment(latest?.garmentType || customer.preferredGarmentType || '');
                 }}>{customer.name}</button></th>
                 <td><bdi>{normalizeDigits(customer.phone) || '—'}</bdi></td>
-                <td><button type="button" className="directory-new" aria-label={t.edit + " · " + customer.name} title={t.edit}
-                  onClick={() => { setActiveCustomer(customer); handleOpenEditModal(customer); }}><Scissors size={16}/></button></td>
+                <td>{accountBalance(customer).toLocaleString()} {currencySymbol}</td><td><button type="button" className="directory-new" aria-label={t.edit + " · " + customer.name} title={t.edit}
+                  onClick={() => { setActiveCustomer(customer); handleOpenEditModal(customer); }}><Edit3 size={16}/></button></td>
               </tr>)}</tbody>
             </table>
             {!filteredCustomers.length && <p className="p-4">{t.noDataFound}</p>}
@@ -459,10 +449,10 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
         </div>
 
         {/* RIGHT COLUMN: Active Customer Details & Saved Measurements (7 Cols) */}
-        <div className="lg:col-span-7">
+        <div className={activeCustomer ? "lg:col-span-12" : "hidden"}>
           {activeCustomer ? (
             <div className="ui-panel tone-violet bg-surface rounded-2xl border border-line shadow-xs p-4 sm:p-6 space-y-5 sm:space-y-6">
-              {/* Profile Top Bar */}
+              <button type="button" className="nav-back" aria-label={language==='en'?'Back':language==='fa'?'بازگشت':'شاته'} onClick={()=>setActiveCustomer(null)}><ArrowLeft size={18}/></button>
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-12 h-12 rounded-2xl bg-ink border border-ink flex items-center justify-center text-accent-soft font-black text-lg">
@@ -484,14 +474,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
 
                 {/* Profile Quick Actions */}
                 <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                  <button
-                    onClick={() => onNewOrderForCustomer(activeCustomer)}
-                    id="new-order-from-profile-btn"
-                    className="ui-button ui-button--primary inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 px-3.5 py-2 bg-accent hover:bg-accent-hover active:scale-98 text-white font-black rounded-xl text-xs transition cursor-pointer shadow-xs"
-                  >
-                    <Scissors className="w-4 h-4" />
-                    <span>{t.createNewOrderForCustomer}</span>
-                  </button>
+
 
                   <button
                     onClick={() => handleOpenEditModal(activeCustomer)}

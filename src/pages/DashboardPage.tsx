@@ -135,7 +135,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           : isManualOrderNumber(localOrderQuery)
             ? isManualOrderNumber(normalizedOrderNumber) && normalizedOrderNumber === localOrderQuery
             : false
-      ) || (!!localNameQuery && textIncludes(order.customerName, localNameQuery));
+      ) || (!!localNameQuery && [order.id,order.customerName,order.customerPhone,order.customerWhatsApp].some(value=>textIncludes(value,localNameQuery)));
 
       // The top navigation search remains a broad, system-wide search.
       const q = searchText(globalSearchTerm);
@@ -155,7 +155,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       const matchesGlobalSearch = !q || (isLegacyQuery
         ? normalizedOrderNumber === normalizeOrderNumber(rawQuery)
         : isNumericQuery
-          ? !numericQueryIsThisLegacyId && (
+          ? numericQueryIsThisLegacyId || (
               (isManualOrderNumber(normalizedOrderNumber) && normalizedOrderNumber === rawQuery)
               || phoneQueryMatch
             )
@@ -459,7 +459,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   return (
     <div className="flex flex-col gap-2.5 sm:gap-3 pb-16 animate-in fade-in duration-200 min-w-0">
       <dialog ref={deleteDialog} className="order-delete-dialog" aria-labelledby="delete-order-heading" aria-describedby="delete-order-message"
-        onCancel={event => { if (deleting) event.preventDefault(); }} onClose={() => setDeleteTarget(null)}>
+        onCancel={event => { if (deleting) event.preventDefault(); }} onClose={()=>{if (!deleteDialog.current?.open) setDeleteTarget(null);}}>
         <form onSubmit={confirmDelete}>
           <span className="delete-order-icon"><Trash2 size={22} aria-hidden="true"/></span>
           <h2 id="delete-order-heading">{language === 'fa' ? 'حذف سفارش؟' : language === 'ps' ? 'فرمایش حذف شي؟' : 'Delete this order?'}</h2>
@@ -688,11 +688,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 value={orderSearchTerm}
                 onChange={e => setOrderSearchTerm(e.target.value)}
                 placeholder={language === 'fa'
-                  ? 'جستجو با شماره سفارش یا نام مشتری'
+                  ? 'شماره سفارش، نام مشتری یا تلفن'
                   : language === 'ps'
-                  ? 'د فرمایش په شمېره یا د پېرودونکي په نوم لټون'
-                  : 'Search by order number or customer name'}
-                aria-label={language === 'fa' ? 'جستجو با شماره سفارش یا نام مشتری' : language === 'ps' ? 'د فرمایش په شمېره یا د پېرودونکي په نوم لټون' : 'Search by order number or customer name'}
+                  ? 'د فرمایش شمېره، د پېرودونکي نوم یا تلیفون'
+                  : 'Order number, customer name or phone'}
+                aria-label={language === 'fa' ? 'شماره سفارش، نام مشتری یا تلفن' : language === 'ps' ? 'د فرمایش شمېره، د پېرودونکي نوم یا تلیفون' : 'Order number, customer name or phone'}
                 className={`w-full min-w-0 py-3 bg-stone-50 border border-stone-200 rounded-xl text-sm font-mono font-bold focus:bg-surface focus:border-accent focus:ring-2 focus:ring-accent/25 outline-hidden transition ${
                   language === 'en' ? 'pl-10 pr-24' : 'pl-24 pr-10'
                 }`}
@@ -1093,7 +1093,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => onEditOrder(order)}
+                                  aria-label={t.edit + " · " + order.orderNumber}
+                            onClick={() => onEditOrder(order)}
                                   title={t.edit}
                                   className="ui-icon-button p-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-lg transition cursor-pointer"
                                 >
@@ -1214,6 +1215,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           </button>
                           <button
                             type="button"
+                            aria-label={t.edit + " · " + order.orderNumber}
                             onClick={() => onEditOrder(order)}
                             className="p-1 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-lg"
                           >

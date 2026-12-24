@@ -545,10 +545,10 @@ export const ReceiptSettingsPanel: React.FC<ReceiptSettingsPanelProps> = ({
                   <QrCode className="w-4 h-4 text-stone-600" />
                   <div>
                     <span className="font-bold text-stone-900 block">
-                      {language === 'fa' ? 'کیو‌آرکد پیگیری مشتری' : language === 'ps' ? 'د پیګیرۍ کیو آر کوډ' : 'Show Tracking QR Code'}
+                      {language === 'fa' ? 'کد وب‌سایت فروشگاه' : language === 'ps' ? 'د هټۍ وېبپاڼې کوډ' : 'Shop website QR code'}
                     </span>
                     <span className="text-[10px] text-stone-500">
-                      {language === 'fa' ? 'اسکن با کمره تیلیفون هوشمند' : 'Mobile camera tracking link'}
+                      {language === 'fa' ? 'اسکن با کمره تیلیفون هوشمند' : 'Shop website link'}
                     </span>
                   </div>
                 </div>

@@ -13,6 +13,7 @@ import {
 } from "../types";
 import {
   fromDatabaseRows,
+  fromDatabaseRow,
   supabase,
   toDatabaseRows,
   isSupabaseConfigured,
@@ -248,38 +249,16 @@ export const storageService = {
     return state.productBrands;
   },
   getProductSales: () => state.productSales,
-  async recordProductSale(value: any) {
-    const product = state.products.find((row) => row.id === value.productId);
-    const quantity = Math.max(1, Number(value.quantity) || 1);
-    const sellingPrice = Number(value.sellingPrice) || 0;
-    const purchasePrice =
-      Number(value.purchasePrice ?? product?.purchasePrice) || 0;
-    const totalAmount = Number(value.totalAmount) || sellingPrice * quantity;
-    const paidAmount =
-      value.paidAmount === undefined ? totalAmount : Number(value.paidAmount);
-    const balanceAmount = Math.max(0, totalAmount - paidAmount);
-    const saved = {
-      ...value,
-      id: value.id || `sale_${Date.now()}`,
-      quantity,
-      sellingPrice,
-      purchasePrice,
-      totalAmount,
-      paidAmount,
-      balanceAmount,
-      paymentStatus:
-        balanceAmount === 0 ? "paid" : paidAmount > 0 ? "partial" : "unpaid",
-      profit: (sellingPrice - purchasePrice) * quantity,
-      saleDate: value.saleDate || new Date().toISOString(),
-    } as ProductSale;
-    await upsert("product_sales", saved);
-    if (product)
-      await this.saveProduct({
-        ...product,
-        stockQuantity: Math.max(0, product.stockQuantity - quantity),
-      });
-    state.productSales = [saved,...state.productSales];
-    return saved;
+  async recordProductSale(value: ProductSale) {
+    requireSupabase();
+    const {data,error} = await supabase.rpc("record_retail_sale",{p_sale:toDatabaseRows("product_sales",value)});
+    if (error) throw Object.assign(new Error(error.message),{code:error.code});
+    if (data?.sale?.id !== value.id) throw new Error("Missing sale confirmation");
+    const sale = fromDatabaseRow("product_sales",data.sale) as ProductSale;
+    state.productSales = replace(state.productSales,sale);
+    if(data.product?.id) state.products = replace(state.products,fromDatabaseRow("products",data.product));
+    if(data.customer?.id) state.customers = replace(state.customers,fromDatabaseRow("customers",data.customer));
+    return sale;
   },
   async saveProductSale(value: any) {
     return this.recordProductSale(value);

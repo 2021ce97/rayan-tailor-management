@@ -1,5 +1,7 @@
 import type { OrderItem } from '../types';
 
+export type GarmentLine = Pick<OrderItem, 'id' | 'garmentType' | 'quantity'> & Partial<Pick<OrderItem, 'measurements' | 'designSelections' | 'wearer' | 'specialInstructions' | 'pricePerUnit' | 'totalPrice'>>;
+
 export interface OrderDraft {
   id: string;
   orderId?: string;
@@ -11,7 +13,8 @@ export interface OrderDraft {
     customerWhatsApp: string;
     customerId: string;
     garmentType: string;
-    garmentSelections: Pick<OrderItem, 'id' | 'garmentType' | 'quantity'>[];
+    activeLineId?: string;
+    garmentSelections: GarmentLine[];
     isCustomerFabric: boolean;
     selectedFabricId: string;
     fabricName: string;

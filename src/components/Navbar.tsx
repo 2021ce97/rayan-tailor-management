@@ -1,8 +1,9 @@
+import { textIncludes } from '../lib/search';
 import React, { useState, useRef, useEffect } from 'react';
 import { Language, ShopSettings } from '../types';
 import { translations } from '../translations/i18n';
 import { 
-  LayoutGrid, LogOut, PlusCircle, ClipboardList, Users,
+  ArrowLeft, LayoutGrid, LogOut, PlusCircle, ClipboardList, Users,
   Globe, 
   ChevronDown,
   Check,
@@ -12,6 +13,9 @@ import { MainNavTab, SettingsSubTab } from './ShopHome';
 
 interface NavbarProps {
   currentTab: MainNavTab;
+  onBack: () => void;
+  accounts: {id:string;name:string;phone?:string}[];
+  onAccount: (id:string)=>void;
   language: Language;
   shopSettings: ShopSettings;
   onTabChange: (tab: MainNavTab, subTab?: SettingsSubTab) => void;
@@ -23,7 +27,7 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({
   language,
-  currentTab,
+  currentTab, onBack, accounts, onAccount,
   shopSettings,
   onTabChange,
   onLanguageChange,
@@ -61,7 +65,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center justify-between h-14 sm:h-16 gap-2 sm:gap-3 min-w-0">
           {/* Left / Start: Sidebar Toggle & Brand */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-            {/* Sidebar toggle button */}
+            {currentTab !== 'home' && <button type="button" className="nav-back" aria-label={language==='en'?'Back':language==='fa'?'بازگشت':'شاته'} onClick={onBack}><ArrowLeft size={20}/></button>}
             <button
               onClick={() => onTabChange('home')}
               id="home-menu-btn"
@@ -94,7 +98,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Quick Action Navigation Bar */}
           <div className="flex items-center gap-2 sm:gap-3">
             {/* Global Search */}
-            <div className="relative hidden md:block w-52 lg:w-72">
+            <div className="global-search relative w-52 lg:w-72">
               <Search className="w-4 h-4 text-stone-400 absolute start-3 top-1/2 -translate-y-1/2" />
               <input
                 value={searchQuery}
@@ -110,6 +114,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 aria-label="Search orders by customer name or order ID"
                 className="w-full bg-stone-50 border border-stone-200 rounded-xl ps-9 pe-3 py-2 text-xs text-stone-800 placeholder:text-stone-400 outline-none focus:bg-surface focus:border-teal-600 focus:ring-1 focus:ring-teal-500 transition"
               />
+              {searchQuery.trim() && <div className="account-matches">{Array.from(new Map<string, NavbarProps["accounts"][number]>(accounts.map(a=>[a.id,a] as const)).values()).filter(a=>textIncludes(a.name,searchQuery)||textIncludes(a.phone,searchQuery)).slice(0,10).map(a=><button type="button" key={a.id} onClick={()=>{setSearchQuery('');onAccount(a.id)}}>{a.name} <bdi>{a.phone}</bdi></button>)}</div>}
             </div>
 
             <button type="button" onClick={onSignOut} title={t.signOut} aria-label={t.signOut} className="p-2 rounded-lg text-stone-700 hover:bg-rose-50 hover:text-rose-800"><LogOut size={18}/></button>

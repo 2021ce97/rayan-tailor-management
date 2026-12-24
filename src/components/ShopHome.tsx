@@ -2,7 +2,7 @@ import { ArrowUpRight, ChartColumn, ClipboardList, LayoutDashboard, PackageCheck
 import type { Language } from '../types';
 import { translations } from '../translations/i18n';
 
-export type MainNavTab = 'home' | 'tracking' | 'overview' | 'delivery' | 'dashboard' | 'new_order' | 'customers' | 'fabrics' | 'products' | 'sales_history' | 'expenses' | 'reports' | 'settings';
+export type MainNavTab = 'home' | 'overview' | 'delivery' | 'dashboard' | 'new_order' | 'customers' | 'fabrics' | 'products' | 'sales_history' | 'expenses' | 'reports' | 'settings';
 export type SettingsSubTab = 'design' | 'measurements' | 'garments' | 'shop' | 'receipt' | 'backup';
 
 export function ShopHome({language, name, onSelect}: {language: Language; name: string; onSelect: (tab: MainNavTab) => void}) {
@@ -13,13 +13,12 @@ export function ShopHome({language, name, onSelect}: {language: Language; name: 
     ['overview',language === 'en' ? 'Overview' : language === 'fa' ? 'خلاصه' : 'لنډیز',LayoutDashboard,'#164795'],
     ['new_order', t.newOrder, Plus, '#ab3f19'], ['dashboard', t.dashboard, ClipboardList, '#124e77'],
     ['delivery', delivery, PackageCheck, '#126055'], ['customers', t.customers, Users, '#096455'], ['fabrics', t.fabricInventory, Layers, '#604495'],
-    ['tracking',language === 'en' ? 'Track order' : language === 'fa' ? 'پیگیری سفارش' : 'فرمایش پلټل',ScanSearch,'#315887'],
     ['products', t.products, Package, '#a83d63'], ['sales_history', t.salesHistory, Receipt, '#15566c'],
     ['expenses', t.expenses, Wallet, '#8b5318'], ['reports', reports, ChartColumn, '#3655a4'],
     ['settings', t.designAndSettings, Settings2, '#425468'],
   ] as const;
   const groups = [
-    {name: language === 'en' ? 'Tailoring' : language === 'fa' ? 'خیاطی' : 'خیاطي', tabs: ['overview','new_order','dashboard','delivery','customers','fabrics','tracking']},
+    {name: language === 'en' ? 'Tailoring' : language === 'fa' ? 'خیاطی' : 'خیاطي', tabs: ['overview','new_order','dashboard','delivery','customers','fabrics']},
     {name: language === 'en' ? 'Retail sales' : language === 'fa' ? 'فروش پرچون' : 'پرچون پلور', tabs: ['products','sales_history']},
     {name: language === 'en' ? 'Management' : language === 'fa' ? 'مدیریت' : 'مدیریت', tabs: ['expenses','reports','settings']},
   ];

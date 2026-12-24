@@ -18,7 +18,6 @@ import { storageService } from './services/storage';
 import { Navbar } from './components/Navbar';
 import { ShopHome, MainNavTab, SettingsSubTab } from './components/ShopHome';
 import { LoginView } from './pages/LoginPage';
-import { PublicTrackingView } from './pages/PublicTrackingPage';
 import { supabase } from './lib/supabase';
 import { getErrorMessage } from './lib/errors';
 
@@ -81,7 +80,12 @@ export default function App() {
   );
 
   // 4. Navigation & Modal State
-  const [currentTab, setCurrentTab] = useState<MainNavTab>('home');
+  const [currentTab, changeTab] = useState<MainNavTab>('home');
+  const history = React.useRef<{tab:MainNavTab; subTab:SettingsSubTab}[]>([]);
+  const setCurrentTab = (next: MainNavTab) => {
+    if (next !== currentTab) history.current.push({tab:currentTab,subTab:settingsSubTab});
+    changeTab(next);
+  };
   const [globalOrderSearch, setGlobalOrderSearch] = useState('');
   const [settingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>('design');
   const [dbConnected, setDbConnected] = useState<boolean>(true);
@@ -219,34 +223,8 @@ export default function App() {
     setProducts(storageService.getProducts());
   };
 
-  const handleRecordProductSale = async (saleData: Omit<ProductSale, 'id' | 'createdAt'>) => {
-    let saleToSave = saleData;
-    if (saleData.customerName && saleData.customerPhone) {
-      const existingCustomer = customers.find(customer =>
-        (saleData.customerId && customer.id === saleData.customerId) ||
-        customer.phone === saleData.customerPhone
-      );
-      const customer: Customer = {
-        ...(existingCustomer || {}),
-        id: existingCustomer?.id || saleData.customerId || `cust_product_${Date.now()}`,
-        name: saleData.customerName,
-        phone: saleData.customerPhone,
-        whatsapp: existingCustomer?.whatsapp || saleData.customerPhone,
-        address: existingCustomer?.address || '',
-        notes: existingCustomer?.notes || 'Retail product customer',
-        standardMeasurements: existingCustomer?.standardMeasurements || {},
-        preferredGarmentType: existingCustomer?.preferredGarmentType,
-        createdAt: existingCustomer?.createdAt || new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        totalOrdersCount: existingCustomer?.totalOrdersCount || 0,
-        totalSpent: existingCustomer?.totalSpent || 0,
-        totalBalance: existingCustomer?.totalBalance || 0,
-      };
-      await storageService.saveCustomerAsync(customer);
-      saleToSave = { ...saleData, customerId: customer.id };
-    }
-
-    const saved = await storageService.saveProductSaleAsync(saleToSave);
+  const handleRecordProductSale = async (saleData: ProductSale) => {
+    const saved = await storageService.saveProductSaleAsync(saleData);
     setPendingSaleProduct(null);
     setProductSales(storageService.getProductSales());
     setProducts(storageService.getProducts());
@@ -294,6 +272,7 @@ export default function App() {
 
   // Navigation Selection Handler (from Sidebar or Navbar)
   const handleSelectNav = (tab: MainNavTab, subTab?: SettingsSubTab) => {
+    setGlobalOrderSearch('');
     window.scrollTo(0,0);
     if (tab === 'new_order') {
       setActiveDraft(undefined);
@@ -350,13 +329,6 @@ export default function App() {
   };
 
   // Start New Order for a Specific Customer (prefilled measurements!)
-  const handleNewOrderForCustomer = (customer: Customer) => {
-    setActiveDraft(undefined);
-    setEditingOrder(null);
-    setPrefilledCustomer(customer);
-    setPrefilledFabric(null);
-    setCurrentTab('new_order');
-  };
 
   // Start New Order with a Selected Fabric from Fabric Inventory
   const handleNewOrderForFabric = (fabric: Fabric) => {
@@ -417,6 +389,9 @@ export default function App() {
       <div className="flex flex-col min-h-screen">        {/* Top Navbar Header */}
         <Navbar
           currentTab={currentTab}
+          onBack={()=>{setGlobalOrderSearch(''); const previous=history.current.pop(); if(previous)setSettingsSubTab(previous.subTab); changeTab(previous?.tab || 'home');}}
+          accounts={[...customers,...productSales.filter(s=>s.customerName || s.customerPhone).map(s=>({id:s.customerId || 'retail_'+(s.customerPhone || s.id),name:s.customerName || '',phone:s.customerPhone || ''}))]}
+          onAccount={handleSelectCustomer}
           language={language}
           shopSettings={shopSettings}
           onTabChange={handleSelectNav}
@@ -454,7 +429,6 @@ export default function App() {
           </section>}
           <Suspense fallback={<div className="grid min-h-[45vh] place-items-center"><div className="h-9 w-9 animate-spin rounded-full border-4 border-stone-200 border-t-teal-600" /></div>}>
           {currentTab === 'home' && <ShopHome language={language} name={currentUser.name} onSelect={handleSelectNav} />}
-          {currentTab === 'tracking' && <PublicTrackingView language={language} records={orders} shopSettings={shopSettings} />}
           {currentTab === 'overview' && <Overview orders={orders} sales={productSales} expenses={expenses} language={language} currency={currencySymbol}/>}
           {currentTab === 'delivery' && <Delivery orders={orders} language={language} currency={currencySymbol} onUpdated={refreshOrders} />}
           {currentTab === 'dashboard' && (
@@ -521,7 +495,7 @@ export default function App() {
           )}
 
           {currentTab === 'sales_history' && (
-            <SalesHistoryView
+            <SalesHistoryView checkoutOwner={currentUser.email}
               sales={productSales}
               products={products}
               categories={productCategories}
@@ -565,7 +539,6 @@ export default function App() {
               shopSettings={shopSettings}
               language={language}
               selectedCustomerId={selectedCustomerId}
-              onNewOrderForCustomer={handleNewOrderForCustomer}
               onViewReceipt={handleViewReceipt}
               onEditOrder={handleEditOrder}
               onCustomerUpdated={() => setCustomers(storageService.getCustomers())}
@@ -579,7 +552,7 @@ export default function App() {
               shopSettings={shopSettings}
               language={language}
               activeSubTab={settingsSubTab}
-              onSubTabChange={setSettingsSubTab}
+              onSubTabChange={next=>{if(next!==settingsSubTab)history.current.push({tab:currentTab,subTab:settingsSubTab});setSettingsSubTab(next);}}
               onUpdateShopSettings={setShopSettings}
               onCategoryUpdated={() => setDesignCategories(storageService.getDesignCategories())}
               onMeasurementFieldsUpdated={() => setMeasurementFields(storageService.getMeasurementFields())}
@@ -595,6 +568,7 @@ export default function App() {
       {activeReceiptOrder && (
         <Suspense fallback={null}>
           <ReceiptSlipModal
+            orders={orders}
             order={activeReceiptOrder}
             shopSettings={shopSettings}
             measurementFields={measurementFields}

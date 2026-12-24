@@ -129,6 +129,7 @@ export interface Customer {
 }
 
 export interface OrderItem {
+  wearer?: string;
   id: string;
   garmentType: string;
   quantity: number;

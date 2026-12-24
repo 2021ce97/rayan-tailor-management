@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 
 interface SalesHistoryViewProps {
+  checkoutOwner: string;
   sales: ProductSale[];
   products: Product[];
   categories?: ProductCategory[];
@@ -44,7 +45,7 @@ interface SalesHistoryViewProps {
   shopSettings?: ShopSettings;
   currencySymbol?: string;
   language: Language;
-  onRecordSale: (sale: Omit<ProductSale, 'id' | 'createdAt'>) => Promise<ProductSale>;
+  onRecordSale: (sale: ProductSale) => Promise<ProductSale>;
   onNavigateToProducts?: () => void;
   initialProduct?: Product | null;
 }
@@ -57,7 +58,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
   shopSettings,
   currencySymbol: propCurrencySymbol,
   language,
-  onRecordSale,
+  onRecordSale, checkoutOwner,
   onNavigateToProducts,
   initialProduct,
 }) => {
@@ -216,6 +217,42 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
     setPaidAmount('');
   };
 
+  const pendingKey = 'retail-checkout.v1.' + checkoutOwner;
+  const [pendingSale,setPendingSale] = useState<ProductSale|null>(() => {
+    const saved = sessionStorage.getItem(pendingKey);
+    return saved ? JSON.parse(saved) : null;
+  });
+  const submitting = useRef(false);
+  const [saving,setSaving] = useState(false);
+  const submitCheckout = async (sale: ProductSale) => {
+    if (submitting.current) return;
+    submitting.current = true;
+    setSaving(true);
+    setSaleError(null);
+    try {
+      sessionStorage.setItem(pendingKey,JSON.stringify(sale));
+      setPendingSale(sale);
+      const receipt = await onRecordSale(sale);
+      sessionStorage.removeItem(pendingKey);
+      setPendingSale(null);
+      setIsNewSaleModalOpen(false);
+      setActiveReceiptSale(receipt);
+    } catch (error) {
+      // Only a definitive database rejection allows a new checkout ID.
+      const code = (error as {code?:string})?.code || '';
+      if (/^(PST01|P000[12]|22...|23...)$/.test(code)) {
+        sessionStorage.removeItem(pendingKey);
+        setPendingSale(null);
+      }
+      setSaleError(code === 'PST01' && language !== 'en'
+        ? (language === 'fa' ? 'موجودی کافی نیست. ممکن است جنس همین حالا فروخته شده باشد. فروش شما ثبت نشد.' : 'کافي توکي نشته. کېدای شي دا توکی همدا اوس پلورل شوی وي. ستاسو پلور ثبت نه شو.')
+        : error instanceof Error ? error.message : String(error));
+    } finally {
+      submitting.current = false;
+      setSaving(false);
+    }
+  };
+
   // Submit New Sale
   const handleSubmitNewSale = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -269,15 +306,15 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
       }
     }
 
-    if (!finalCustName || !finalCustPhone) {
+    if (balanceAmount > 0 && !finalCustName) {
       setSaleError(language === 'fa'
-        ? 'لطفاً نام و شماره تماس مشتری را وارد کنید'
-        : 'Customer name and phone number are required');
+        ? 'برای فروش قرضی نام مشتری را وارد کنید'
+        : language === 'ps' ? 'د پاتې پیسو لپاره د پېرودونکي نوم ولیکئ' : 'Enter a customer name for the outstanding balance');
       return;
     }
 
-    try {
-      const createdSale = await onRecordSale({
+    await submitCheckout({
+        id: crypto.randomUUID(),
         productId: selectedProduct.id,
         productName: selectedProduct.name,
         category: selectedProduct.category,
@@ -296,13 +333,6 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
         saleDate: new Date().toISOString(),
         notes: saleNotes.trim() || undefined
       });
-
-      setIsNewSaleModalOpen(false);
-      // Auto open receipt for printing
-      setActiveReceiptSale(createdSale);
-    } catch (err) {
-      setSaleError(err instanceof Error ? err.message : 'Error recording sale');
-    }
   };
 
   // Direct Print and PDF for Retail Slip
@@ -381,6 +411,8 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
 
   return (
     <div className="space-y-6 pb-16 animate-in fade-in duration-200">
+      {pendingSale && !isNewSaleModalOpen && <div role="status" className="ui-panel p-3">{pendingSale.productName} × {pendingSale.quantity} · {pendingSale.totalAmount} {currencySymbol}
+        <button type="button" disabled={saving} onClick={()=>submitCheckout(pendingSale)}>{language==='en'?'Retry sale':language==='fa'?'تلاش دوباره':'بیا هڅه'}</button>{saleError && <p>{saleError}</p>}</div>}
       {/* 1. Header & Quick Actions */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-surface p-5 rounded-2xl border border-line shadow-xs">
         <div>
@@ -406,6 +438,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
 
           <button
             onClick={() => handleOpenNewSaleModal()}
+            disabled={!!pendingSale || saving}
             id="btn-make-new-sale"
             className="ui-button ui-button--primary flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white rounded-xl text-xs font-black shadow-sm transition cursor-pointer"
           >
@@ -786,7 +819,11 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
             </div>
 
             {/* Modal Body Form */}
-            <form onSubmit={handleSubmitNewSale} className="shop-form shop-form--sale p-4 sm:p-6 space-y-4 overflow-y-auto">
+            {pendingSale && <div role="status" className="p-4">{pendingSale.productName} × {pendingSale.quantity} · {pendingSale.totalAmount} {currencySymbol}
+              {saleError && <p role="alert">{saleError}</p>}
+              <button type="button" disabled={saving} onClick={()=>submitCheckout(pendingSale)}>{language==='en'?'Retry sale':language==='fa'?'تلاش دوباره':'بیا هڅه'}</button>
+            </div>}
+            <form hidden={!!pendingSale} onSubmit={pendingSale ? e=>{e.preventDefault();submitCheckout(pendingSale);} : handleSubmitNewSale} className="shop-form shop-form--sale p-4 sm:p-6 space-y-4 overflow-y-auto">
               {saleError && (
                 <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-bold flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
@@ -883,36 +920,19 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
               {/* Customer Selector / Creator */}
               <div className="space-y-2 pt-1 border-t border-stone-100">
                   <label className="block text-xs font-bold text-stone-700">
-                  {t.customer || 'Customer'} *
+                  {t.customer} {quantity * sellingPrice > paidAmount ? '*' : ''}
                 </label>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <select
-                    value={selectedCustomerId}
-                    onChange={e => {
-                      setSelectedCustomerId(e.target.value);
-                      if (e.target.value) {
-                        setCustomCustomerName('');
-                        setCustomCustomerPhone('');
-                      }
-                    }}
-                    className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs font-medium text-ink outline-hidden cursor-pointer"
-                  >
-                    <option value="">{language === 'fa' ? '-- مشتری ثبت شده --' : '-- Registered Customer --'}</option>
-                    {customers.map(c => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} ({c.phone})
-                      </option>
-                    ))}
-                  </select>
-
-                  {!selectedCustomerId && <input
-                    type="text"
-                    value={customCustomerName}
-                    onChange={e => setCustomCustomerName(e.target.value)}
-                    placeholder={language === 'fa' ? 'یا نام مشتری جدید...' : 'Or enter new customer name...'}
-                    className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs font-medium focus:bg-surface outline-hidden"
-                  />}
+                  <input list="sale-customers" aria-label={t.customer} className="w-full rounded-xl border p-2" value={selectedCustomerId ? customers.find(c=>c.id===selectedCustomerId)?.name || '' : customCustomerName}
+                    placeholder={t.search} onChange={e=>{
+                      const value=e.target.value;
+                      const match=customers.find(c=>value===[c.name,c.phone,c.id].filter(Boolean).join(' · '));
+                      setSelectedCustomerId(match?.id || '');
+                      setCustomCustomerName(match?.name || value);
+                      if(match || selectedCustomerId) setCustomCustomerPhone(match?.phone || '');
+                    }}/>
+                  <datalist id="sale-customers">{customers.map(c=><option key={c.id} value={[c.name,c.phone,c.id].filter(Boolean).join(' · ')}>{c.name} {c.phone}</option>)}</datalist>
                 </div>
 
                 {!selectedCustomerId && (
@@ -920,7 +940,6 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                     type="text"
                     value={customCustomerPhone}
                     onChange={e => setCustomCustomerPhone(e.target.value)}
-                    required
                     placeholder={language === 'fa' ? 'شماره تماس مشتری...' : 'Customer phone...'}
                     className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs font-medium focus:bg-surface outline-hidden"
                   />
@@ -972,6 +991,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                   {t.cancel || 'Cancel'}
                 </button>
                 <button
+                  formNoValidate={!!pendingSale} disabled={saving}
                   type="submit"
                   className="ui-button ui-button--primary px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold shadow-sm transition cursor-pointer flex items-center gap-1.5"
                 >
