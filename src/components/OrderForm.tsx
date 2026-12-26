@@ -56,6 +56,7 @@ interface OrderFormProps {
   designCategories: DesignCategory[];
   shopSettings: ShopSettings;
   language: Language;
+  onCustomerUpdated: () => void;
   onSave: (order: Order, shouldPrint: boolean) => Promise<void>;
   onCancel: () => void;
 }
@@ -74,7 +75,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
   designCategories,
   shopSettings,
   language,
-  onSave,
+  onSave, onCustomerUpdated,
   onCancel,
 }) => {
   const t = translations[language];
@@ -144,7 +145,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
     return [{
       id: `item_${Date.now()}`,
       garmentType: defaultGarmentName(),
-      measurements: initialOrder?.measurements || prefilledCustomer?.standardMeasurements || {},
+      measurements: initialOrder?.measurements || {},
       designSelections: initialOrder?.designSelections || {},
       specialInstructions: initialOrder?.specialInstructions,
       pricePerUnit: initialOrder ? initialOrder.totalAmount / Math.max(1,initialOrder.quantity || 1) : undefined,
@@ -173,6 +174,11 @@ export const OrderForm: React.FC<OrderFormProps> = ({
   const activeLine = garmentSelections.find(item => item.id === activeLineId) || garmentSelections[0];
   const { garmentType, measurements = {}, designSelections = {}, specialInstructions = '' } = activeLine;
   const [editorOpen, setEditorOpen] = useState(false);
+  const [historyIds, setHistoryIds] = useState<string[]>([]);
+  const closeEditor = () => {
+    setHistoryIds([]);
+    setEditorOpen(false);
+  };
   const updateLine = (changes: Partial<GarmentLine>) => setGarmentSelections(lines => lines.map(line => line.id === activeLine.id ? {...line,...changes} : line));
   const setMeasurements = (value: Record<string,string|number>) => updateLine({measurements:value});
   const setSpecialInstructions = (value:string) => updateLine({specialInstructions:value});
@@ -216,20 +222,56 @@ export const OrderForm: React.FC<OrderFormProps> = ({
 
   // Auto-suggest existing customers
   const [showCustomerSuggestions, setShowCustomerSuggestions] = useState<boolean>(false);
-  const allCustomers = useMemo(() => storageService.getCustomers(), []);
+  const [query, setQuery] = useState('');
+  const [newCustomer, setNewCustomer] = useState<Customer | null>(null);
+  const [savingCustomer, setSavingCustomer] = useState(false);
+  const [customerError, setCustomerError] = useState('');
+  const local = (en:string, fa:string, ps:string) => language === 'en' ? en : language === 'fa' ? fa : ps;
+  const allCustomers = storageService.getCustomers();
   const matchingCustomers = useMemo(() => {
-    const phoneDigits = normalizedPhoneDigits(customerPhone);
-    if (!phoneDigits) return [];
-    return allCustomers.filter(c =>
-      normalizedPhoneDigits(c.phone).includes(phoneDigits)
-    ).slice(0, 5);
-  }, [customerPhone, allCustomers]);
+    const digits = normalizedPhoneDigits(query);
+    return allCustomers.filter(customer => textIncludes(customer.name,query.trim()) ||
+      (digits && normalizedPhoneDigits(customer.phone).includes(digits)));
+  }, [query, allCustomers]);
+  const matchedExistingCustomer = allCustomers.find(customer => customer.id === customerId);
 
-  const matchedExistingCustomer = useMemo(() => {
-    const normalizedPhone = normalizedPhoneDigits(customerPhone);
-    if (!normalizedPhone) return undefined;
-    return allCustomers.find(c => normalizedPhoneDigits(c.phone) === normalizedPhone);
-  }, [customerPhone, allCustomers]);
+  const openCustomerDialog = () => {
+    const now = new Date().toISOString();
+    const isPhone = /^[+()0-9 .-]+$/.test(normalizeDigits(query.trim()));
+    setNewCustomer({
+      id: 'cust_' + crypto.randomUUID(), name: isPhone ? '' : query.trim(),
+      phone: isPhone ? normalizeDigits(query.trim()) : '', address: '', createdAt:now, updatedAt:now
+    });
+    setShowCustomerSuggestions(false);
+    setCustomerError('');
+  };
+
+  const saveCustomer = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!newCustomer || savingCustomer) return;
+    const customer = {...newCustomer, name:newCustomer.name.trim(), phone:normalizeDigits(newCustomer.phone.trim()), address:newCustomer.address?.trim()};
+    const phone = normalizedPhoneDigits(customer.phone);
+    if (!customer.name || !phone) {
+      setCustomerError(local('Enter a name and phone number.', 'نام و شماره تماس را وارد کنید.', 'نوم او د تلیفون شمېره ولیکئ.'));
+      return;
+    }
+    const duplicate = allCustomers.find(entry => normalizedPhoneDigits(entry.phone) === phone);
+    if (duplicate) {
+      setCustomerError(local('Phone already registered to ', 'این شماره ثبت شده است به نام ', 'دا شمېره له دې نوم سره ثبت ده ') + duplicate.name);
+      return;
+    }
+    setSavingCustomer(true);
+    try {
+      await storageService.saveCustomerAsync(customer);
+      onCustomerUpdated();
+      selectCustomer(customer);
+      setNewCustomer(null);
+    } catch (error) {
+      setCustomerError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSavingCustomer(false);
+    }
+  };
 
   // Filtered fabrics based on search query
   const filteredFabricsList = useMemo(() => {
@@ -248,10 +290,9 @@ export const OrderForm: React.FC<OrderFormProps> = ({
     setCustomerName(cust.name || '');
     setCustomerPhone(cust.phone || '');
     setCustomerWhatsApp(cust.whatsapp || cust.phone || '');
-    if (cust.standardMeasurements && Object.keys(cust.standardMeasurements).length > 0) {
-      setMeasurements(cust.standardMeasurements);
-    }
-    if (cust.preferredGarmentType) {
+    setQuery('');
+
+    if (!customerId && !activeLine.pricePerUnit && !Object.keys(measurements).length && cust.preferredGarmentType) {
       const preferredConfig = garmentTypes.find(g =>
         g.key === cust.preferredGarmentType || g.nameEn === cust.preferredGarmentType ||
         g.nameFa === cust.preferredGarmentType || g.namePs === cust.preferredGarmentType
@@ -260,15 +301,6 @@ export const OrderForm: React.FC<OrderFormProps> = ({
       if (garmentSelections.length === 1 && !activeLine.quantity) updateLine({garmentType:preferredGarment});
     }
     setShowCustomerSuggestions(false);
-  };
-
-  const handleLoadSavedMeasurements = () => {
-    if (matchedExistingCustomer?.standardMeasurements) {
-      setMeasurements(matchedExistingCustomer.standardMeasurements);
-      alert(language === 'fa' ? 'اندازه‌های ذخیره شده مشتری بارگذاری شد' : 'Loaded customer saved measurements!');
-    } else {
-      alert(language === 'fa' ? 'اندازه ذخیره شده‌ای برای این مشتری یافت نشد' : 'No saved measurements found for this customer');
-    }
   };
 
   // Find active garment config to filter fields & designs
@@ -349,6 +381,57 @@ export const OrderForm: React.FC<OrderFormProps> = ({
       .filter(category => category.garmentCategory === activeGarmentKey || category.garmentCategory === 'all')
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   }, [designCategories, activeGarmentKey]);
+
+  const previousEntries = useMemo(() => {
+    if (!editorOpen || !customerId || initialOrder) return [];
+    const names = [activeGarmentKey, garmentType, activeGarmentConfig?.nameFa, activeGarmentConfig?.namePs];
+    if (activeGarmentKey === 'perahan_tunban') names.push('Perahan Tunban','Pirahan Tunban','Kamiz and tunban');
+    if (activeGarmentKey === 'wescott') names.push('Waistcoat','Westcoat');
+    const phone = normalizedPhoneDigits(customerPhone);
+    const entries = orders.filter(order => order.customerId
+      ? order.customerId === customerId
+      : Boolean(phone && normalizedPhoneDigits(order.customerPhone) === phone))
+      .sort((a,b) => (b.orderDate || b.createdAt || '').localeCompare(a.orderDate || a.createdAt || ''))
+      .flatMap(order => {
+        const lines = order.items?.length ? order.items : [{...order, wearer: ''}];
+        return lines.flatMap((line,index) => {
+          if (!names.some(name => name && searchText(name) === searchText(line.garmentType))) return [];
+          const sizes = {...(lines.length === 1 ? order.measurements : {}), ...line.measurements};
+          const styles = {...(lines.length === 1 ? order.designSelections : {}), ...line.designSelections};
+          return [{
+            id:order.id + '-' + index,
+            title:['#'+order.orderNumber, order.orderDate, line.wearer || (index+1)].filter(Boolean).join(' · '),
+            wearer:line.wearer || '', sizes, styles,
+            notes:line.specialInstructions || (lines.length === 1 ? order.specialInstructions : '') || ''
+          }];
+        });
+      });
+    const profile = matchedExistingCustomer?.standardMeasurements;
+    if (profile) {
+      const sizes = Object.fromEntries(filteredMeasurementFields.filter(f=>profile[f.key] != null && profile[f.key] !== '').map(f=>[f.key,profile[f.key]]));
+      if (Object.keys(sizes).length) entries.push({id:'profile', title:local('Customer profile','پروفایل مشتری','د پېرودونکي پېژندپاڼه'), wearer:'', sizes, styles:{}, notes:''});
+    }
+    return entries.filter(entry=>Object.keys(entry.sizes).length || Object.keys(entry.styles).length || entry.notes);
+  }, [editorOpen, customerId, initialOrder, activeGarmentKey, garmentType, activeGarmentConfig, customerPhone, orders, matchedExistingCustomer, filteredMeasurementFields, language]);
+
+  const selectedHistory = previousEntries.filter(entry => historyIds.includes(entry.id));
+  const addHistoryLines = () => {
+    if (!selectedHistory.length) return;
+    const reuse = !activeLine.wearer && !specialInstructions &&
+      !Object.values(measurements).some(value => value !== '') && !Object.values(designSelections).some(Boolean);
+    const copies: GarmentLine[] = selectedHistory.map((entry, index) => ({
+      ...(reuse && index === 0 ? activeLine : { id: crypto.randomUUID(), garmentType, quantity: 0 }),
+      wearer: entry.wearer,
+      measurements: { ...entry.sizes },
+      designSelections: { ...entry.styles },
+      specialInstructions: entry.notes,
+    }));
+    setGarmentSelections(lines => reuse
+      ? lines.flatMap(line => line.id === activeLine.id ? copies : [line])
+      : [...lines, ...copies]);
+    setActiveLineId(copies[0].id);
+    closeEditor();
+  };
 
   const handleSelectShopFabric = (fab: Fabric) => {
     setSelectedFabricId(fab.id);
@@ -531,21 +614,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
               <h2>{t.customerInfo}</h2>
             </div>
 
-            {matchedExistingCustomer && (
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>{t.existingCustomerFound} ({matchedExistingCustomer.name})</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={handleLoadSavedMeasurements}
-                  className="text-[11px] text-teal-700 hover:underline font-bold"
-                >
-                  {language === 'fa' ? 'بارگذاری اندازه‌های قبلی' : 'Load Saved Measurements'}
-                </button>
-              </div>
-            )}
+
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 relative">
@@ -588,71 +657,48 @@ export const OrderForm: React.FC<OrderFormProps> = ({
               )}
             </div>
           </div>
-            {/* Customer Name */}
-            <div className="relative">
-              <label className="block text-xs font-bold text-stone-700 mb-1">
-                {t.customerName} <span className="text-rose-500">*</span>
-              </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  required
-                  id="order-customer-name"
-                  aria-label={t.customerName}
-                  value={customerName}
-                  onChange={e => setCustomerName(e.target.value)}
-                  onFocus={() => setShowCustomerSuggestions(false)}
-                  placeholder="e.g. احمد، فرهاد، شکیل خان..."
-                  className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-bold text-stone-900 focus:bg-surface focus:border-teal-600 focus:ring-1 focus:ring-teal-600 outline-hidden"
-                />
-                <User className="w-4 h-4 text-stone-400 absolute end-3 top-2.5" />
+            <div className="bill-customer">
+              <div className="bill-search" onBlur={event=>{
+                if (!event.currentTarget.contains(event.relatedTarget)) setShowCustomerSuggestions(false);
+              }}>
+                <label htmlFor="bill-search">{local('Customer name or phone','نام یا شماره تماس مشتری','د پېرودونکي نوم یا شمېره')}</label>
+                <input id="bill-search" autoComplete="off" type="search" value={query} placeholder={t.search}
+                  onFocus={()=>setShowCustomerSuggestions(true)}
+                  onChange={event=>{setQuery(event.target.value);setShowCustomerSuggestions(true);}}
+                  onKeyDown={event=>{
+                    if (event.key==='Escape') setShowCustomerSuggestions(false);
+                    if (event.key==='Enter' && matchingCustomers.length===1) selectCustomer(matchingCustomers[0]);
+                  }}/>
+                {showCustomerSuggestions && <div className="bill-results">
+                  {matchingCustomers.map(customer=><button type="button" key={customer.id} onClick={()=>selectCustomer(customer)}>
+                    <strong>{customer.name}</strong><bdi>{customer.phone}</bdi>
+                  </button>)}
+                  {!matchingCustomers.length && <p>{t.noDataFound}</p>}
+                </div>}
               </div>
-
+              <button type="button" className="bill-add" onClick={openCustomerDialog}>+ {t.customer}</button>
+              {customerName && <div className="bill-selection">
+                <strong id="order-customer-name">{customerName}</strong>
+                <bdi id="order-customer-phone">{customerPhone}</bdi>
+                {customerId && <small>ID · <bdi>{customerId}</bdi></small>}
+              </div>}
             </div>
-
-            {/* Customer Phone */}
-            <div className="relative">
-              <label className="block text-xs font-bold text-stone-700 mb-1">
-                {t.contactNumber} <span className="text-rose-500">*</span>
-              </label>
-              <div className="relative">
-                <input
-                  type="tel"
-                  dir="ltr"
-                  required
-                  id="order-customer-phone"
-                  value={customerPhone}
-                  onChange={e => {
-                    setCustomerPhone(e.target.value);
-                    setShowCustomerSuggestions(true);
-                  }}
-                  onFocus={() => setShowCustomerSuggestions(true)}
-                  placeholder=""
-                  className="w-full pl-3.5 pr-10 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-mono font-bold text-stone-900 focus:bg-surface focus:border-teal-600 focus:ring-1 focus:ring-teal-600 outline-hidden"
-                />
-                <Phone className="w-4 h-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
-
-              {/* Existing customers are suggested only by phone number. */}
-              {showCustomerSuggestions && matchingCustomers.length > 0 && (
-                <div className="absolute top-full start-0 end-0 mt-1 bg-surface border border-stone-200 rounded-xl shadow-lg z-30 p-1.5 space-y-1">
-                  <div className="text-[10px] font-bold text-stone-400 px-2 py-0.5">
-                    {language === 'fa' ? 'مشتریان با شماره مشابه (کلیک برای انتخاب):' : 'Matching phone numbers:'}
-                  </div>
-                  {matchingCustomers.map(cust => (
-                    <button
-                      key={cust.id}
-                      type="button"
-                      onClick={() => selectCustomer(cust)}
-                      className="w-full text-start p-2 rounded-lg hover:bg-teal-50 text-xs flex items-center justify-between transition cursor-pointer"
-                    >
-                      <span className="font-bold text-stone-900">{cust.name}</span>
-                      <span className="font-mono text-stone-500 text-[11px]">{normalizeDigits(cust.phone)}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            {newCustomer && <dialog className="bill-dialog" aria-labelledby="bill-create-title"
+              ref={node=>{if(node && !node.open) node.showModal();}}
+              onCancel={event=>{if(savingCustomer) event.preventDefault(); else setNewCustomer(null);}}>
+              <form onSubmit={saveCustomer}>
+                <header><h2 id="bill-create-title">{local('Add customer','ثبت مشتری جدید','نوی پېرودونکی ثبت کړئ')}</h2>
+                  <button type="button" aria-label={t.cancel} disabled={savingCustomer} onClick={()=>setNewCustomer(null)}><X size={20}/></button>
+                </header>
+                <label>{t.customerName} *<input required value={newCustomer.name} onChange={e=>setNewCustomer({...newCustomer,name:e.target.value})}/></label>
+                <label>{t.contactNumber} *<input required type="tel" dir="ltr" value={newCustomer.phone} onChange={e=>setNewCustomer({...newCustomer,phone:e.target.value})}/></label>
+                <label>{local('Address','آدرس','پته')}<input value={newCustomer.address} onChange={e=>setNewCustomer({...newCustomer,address:e.target.value})}/></label>
+                {customerError && <p role="alert">{customerError}</p>}
+                <footer><button className="bill-add" disabled={savingCustomer}>{savingCustomer?t.loading:local('Save customer','ثبت مشتری','پېرودونکی ثبت کړئ')}</button>
+                  <button type="button" disabled={savingCustomer} onClick={()=>setNewCustomer(null)}>{t.cancel}</button>
+                </footer>
+              </form>
+            </dialog>}
           </div>
 
           {/* Multi-garment selection */}
@@ -941,7 +987,50 @@ export const OrderForm: React.FC<OrderFormProps> = ({
             </div>
           )}
         </section>
-{editorOpen && <dialog className="garment-editor" aria-label={localizedActiveGarmentName} ref={node=>{ if (node && !node.open) node.showModal(); }} onCancel={()=>setEditorOpen(false)} onKeyDown={e=>{if(e.key==="Enter" && e.target instanceof HTMLInputElement)e.preventDefault();}}><header><strong>{localizedActiveGarmentName} · {activeLine.wearer || garmentSelections.indexOf(activeLine)+1}</strong><button type="button" aria-label={language==='en'?'Back to bill':language==='fa'?'بازگشت به بل':'بل ته ستنېدل'} onClick={()=>setEditorOpen(false)}><ArrowLeft size={18}/></button></header>
+{editorOpen && <dialog className="garment-editor" aria-label={localizedActiveGarmentName} ref={node=>{ if (node && !node.open) node.showModal(); }} onCancel={closeEditor} onKeyDown={e=>{if(e.key==="Enter" && e.target instanceof HTMLInputElement)e.preventDefault();}}><header><strong>{localizedActiveGarmentName} · {activeLine.wearer || garmentSelections.indexOf(activeLine)+1}</strong><button type="button" aria-label={language==='en'?'Back to bill':language==='fa'?'بازگشت به بل':'بل ته ستنېدل'} onClick={closeEditor}><ArrowLeft size={18}/></button></header>
+{previousEntries.length > 0 && <section className="bill-history" key={activeLine.id}>
+  <header>
+    <strong>{local('Previous bills','بل‌های قبلی','مخکیني بلونه')}</strong>
+    <button type="button" onClick={()=>updateLine({measurements:{},designSelections:{},specialInstructions:'',wearer:''})}>
+      + {local('New measurements','اندازه جدید','نوې اندازې')}
+    </button>
+  </header>
+  <div className="history-list">
+    {previousEntries.map(entry=>{
+      const sizeText = Object.entries(entry.sizes).map(([key,value])=>{
+        const field=measurementFields.find(f=>f.key===key);
+        return (field ? local(field.labelEn,field.labelFa,field.labelPs) : key) + ' ' + value;
+      }).join(' · ');
+      const styleText = Object.entries(entry.styles).map(([key,value])=>{
+        const category=designCategories.find(c=>c.key===key);
+        return (category ? local(category.titleEn,category.titleFa,category.titlePs) : key) + ' — ' + value;
+      }).join(' · ');
+      return <div key={entry.id} className="history-row">
+        <label>
+          <input type="checkbox" checked={historyIds.includes(entry.id)} aria-label={entry.title}
+            onChange={event => {
+              const checked = event.target.checked;
+              setHistoryIds(ids => checked ? [...ids, entry.id] : ids.filter(id => id !== entry.id));
+            }} />
+        </label>
+        <details>
+        <summary>{entry.title}</summary>
+        {sizeText && <p><b>{t.measurements}</b> {sizeText}</p>}
+        {styleText && <p><b>{local('Design','دیزاین','ډیزاین')}</b> {styleText}</p>}
+        {entry.notes && <p>{entry.notes}</p>}
+        <div className="history-actions">
+          <button type="button" onClick={()=>updateLine({measurements:{...entry.sizes},designSelections:{...entry.styles},specialInstructions:entry.notes,wearer:entry.wearer})}>{local('Use a copy','استفاده از کاپی','کاپي وکاروئ')}</button>
+          {sizeText && <button type="button" onClick={()=>updateLine({measurements:{...entry.sizes},wearer:entry.wearer || activeLine.wearer})}>{local('Sizes only','فقط اندازه','یوازې اندازې')}</button>}
+          {(styleText || entry.notes) && <button type="button" onClick={()=>updateLine({designSelections:{...entry.styles},specialInstructions:entry.notes})}>{local('Design only','فقط دیزاین','یوازې ډیزاین')}</button>}
+        </div>
+        </details>
+      </div>;
+    })}
+  </div>
+  {selectedHistory.length > 0 && <button type="button" className="history-add" onClick={addHistoryLines}>
+    {local('Add to bill','افزودن به بل','بل ته زیاتول')} ({selectedHistory.length})
+  </button>}
+</section>}
 <label>{language==='en'?'Wearer name (optional)':language==='fa'?'نام پوشنده (اختیاری)':'د اغوستونکي نوم (اختیاري)'}<input value={activeLine.wearer || ''} onChange={e=>updateLine({wearer:e.target.value})}/></label>
 {garmentSelections.some(line=>line.id!==activeLine.id && Object.keys(line.measurements || {}).length>0) && <label>{language==='en'?'Copy matching measurements from':language==='fa'?'کاپی اندازه‌های مشترک از':'ورته اندازې کاپي کړئ'} <select value="" onChange={e=>copyMeasurements(e.target.value)}><option value="">—</option>{garmentSelections.map((line,i)=>line.id!==activeLine.id && Object.keys(line.measurements || {}).length>0 && <option key={line.id} value={line.id}>{i+1}. {line.wearer} · {line.garmentType}</option>)}</select></label>}
 <section id="order-measurements" className="ui-panel tone-violet bg-surface p-3 sm:p-3.5 rounded-2xl border border-stone-200 shadow-xs space-y-2.5">

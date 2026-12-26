@@ -448,6 +448,7 @@ export default function App() {
 
           {currentTab === 'new_order' && (
             <OrderForm
+              onCustomerUpdated={()=>setCustomers(storageService.getCustomers())}
               key={activeDraft?.id || editingOrder?.id || prefilledCustomer?.id || prefilledFabric?.id || currentUser.email}
               draft={activeDraft}
               draftOwner={currentUser.email}

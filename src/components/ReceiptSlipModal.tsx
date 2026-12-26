@@ -337,14 +337,19 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
   // Download PDF
   const handleDownloadPdf = async (modeToDownload: ReceiptSlipMode = activeMode) => {
     if (activeMode !== modeToDownload) flushSync(() => setActiveMode(modeToDownload));
+    // Quick download buttons can be used from either preview tab.
+    if (modeToDownload !== activeMode) {
+      flushSync(() => setActiveMode(modeToDownload));
+      await document.fonts.ready;
+    }
     let targetEl: HTMLElement | null = null;
     let typeSuffix = 'Slip';
 
     if (modeToDownload === 'tailor') {
-      targetEl = tailorPrintRef.current || mainPrintRef.current;
+      targetEl = tailorPrintRef.current;
       typeSuffix = 'Tailor_Slip_' + (sheetIndex + 1);
     } else if (modeToDownload === 'customer') {
-      targetEl = customerPrintRef.current || mainPrintRef.current;
+      targetEl = customerPrintRef.current;
       typeSuffix = 'Customer_Receipt';
     }
 
@@ -461,7 +466,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
             {fabricSourceLabel}
           </span>
         </div>
-        {(order.fabricName || order.fabricColor) && (
+        {(order.fabricColor || (order.fabricName && !(order.isCustomerFabric && order.fabricName === 'رخت از خود مشتری'))) && (
           <div className="border-t border-stone-400 px-1.5 py-1 flex items-center justify-between gap-2">
             <span className="text-stone-600">{dict.fabricDetails}:</span>
             <span className="font-bold text-stone-950 text-end">{order.fabricName || '---'} {order.fabricColor ? `(${order.fabricColor})` : ''}</span>
@@ -469,10 +474,10 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
         )}
       </div>
 
-      {(selectedSheet.notes ?? order.specialInstructions)?.trim() && (
+      {(selectedSheet.notes ?? (receiptItems.length === 1 ? order.specialInstructions : undefined))?.trim() && (
         <div className="border-2 border-stone-950 p-2 text-[10px] font-semibold text-stone-950 mb-1.5 leading-relaxed">
           <span className="font-black block text-[9px] mb-1">{dict.tailorNotes}:</span>
-          <span>{selectedSheet.notes ?? order.specialInstructions}</span>
+          <span>{selectedSheet.notes ?? (receiptItems.length === 1 ? order.specialInstructions : undefined)}</span>
         </div>
       )}
 
@@ -635,7 +640,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
             {fabricSourceLabel}
           </span>
         </div>
-        {(order.fabricName || order.fabricColor) && (
+        {(order.fabricColor || (order.fabricName && !(order.isCustomerFabric && order.fabricName === 'رخت از خود مشتری'))) && (
           <div className="border-t border-stone-400 px-1.5 py-1 flex items-center justify-between gap-2">
             <span className="text-stone-600">{dict.fabricDetails}:</span>
             <span className="font-bold text-stone-950 text-end">{order.fabricName || '---'} {order.fabricColor ? `(${order.fabricColor})` : ''}</span>
@@ -663,7 +668,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
         const root = exportRef.current!;
         for(let attempt=0;attempt<50 && root.querySelector('[data-qr-loading="true"]');attempt++) await new Promise(resolve=>setTimeout(resolve,50));
         for(const node of root.querySelectorAll<HTMLElement>('.tailor-slip-sheet')){
-          const image = await toPng(node,{pixelRatio:2,backgroundColor:'#fff'});
+          const image = await toPng(node,{pixelRatio:2,backgroundColor:'#fff',style:{margin:'0',transform:'none'}});
           if(page++) pdf.addPage();
           const scale=Math.min((pdf.internal.pageSize.getWidth()-8)/node.offsetWidth,(pdf.internal.pageSize.getHeight()-8)/node.offsetHeight);
           pdf.addImage(image,'PNG',4,4,node.offsetWidth*scale,node.offsetHeight*scale);

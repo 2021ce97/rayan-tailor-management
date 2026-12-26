@@ -724,3 +724,37 @@ dialog.garment-editor{margin:auto;width:min(54rem,calc(100% - 1rem));max-height:
   .atelier-arrow{display:none}
   .menu-filters button{padding:.45rem .5rem;font-size:.76rem;flex:auto}
 }
+
+.bill-customer {grid-column:span 2;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.55rem;align-items:start}
+.bill-search {position:relative;min-width:0}
+.bill-search label,.bill-dialog label {font-size:.8rem;font-weight:700;display:grid;gap:.35rem}
+.bill-search input,.bill-dialog input {width:100%;min-width:0;border:1px solid #b6c8d6;background:white;padding:.6rem;border-radius:.65rem;min-height:44px;font-size:1rem}
+.bill-add {background:#087667;color:white;font-weight:700;padding:.6rem .8rem;border-radius:.65rem;min-height:44px;cursor:pointer}
+.bill-customer>.bill-add {margin-top:1.2rem}
+.bill-results {position:absolute;inset-inline:0;top:100%;background:white;box-shadow:0 6px 25px #10344825;max-height:14rem;overflow:auto;z-index:15;border-radius:.6rem}
+.bill-results button,.bill-results p,.bill-selection {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;width:100%;padding:.7rem;gap:.4rem;border-bottom:1px solid #dfe8eb;overflow-wrap:anywhere}
+.bill-results button:hover,.bill-results button:focus-visible,.bill-selection {background:#ddf3ec;color:#104e47}
+.bill-selection {grid-column:1/-1;border-radius:.6rem}
+.bill-dialog {margin:auto;width:min(26rem,94vw);max-height:92dvh;overflow:auto;border:0;border-radius:1rem;background:white;color:#16344d}
+.bill-dialog::backdrop {background:#1026379c}
+.bill-dialog form {display:grid;gap:1rem;padding:1.25rem}
+.bill-dialog header,.bill-dialog footer {display:flex;align-items:center;gap:1rem}
+.bill-dialog header {justify-content:space-between;background:#133d5b;color:white;padding:1rem;margin:-1.25rem -1.25rem 0}
+.bill-dialog [role=alert]{color:#a12727}
+@media(max-width:767px){.bill-customer{grid-column:1/-1}.bill-results{width:min(78vw,22rem)}}
+
+.bill-history {min-width:0;background:white;border:1px solid #bdd5d2;border-radius:.85rem;padding:.7rem;font-size:.86rem}
+dialog.garment-editor .bill-history header {position:static;background:white;flex-wrap:wrap;padding:0 0 .4rem}
+.history-list {max-height:34dvh;overflow:auto;overscroll-behavior:contain}
+.history-list details {border-top:1px solid #d6e1e4;padding:.55rem .25rem;overflow-wrap:anywhere}
+.history-list summary {cursor:pointer;font-weight:700;color:#194766}
+.history-list p {margin-block:.4rem;line-height:1.55}
+.history-actions {display:flex;flex-wrap:wrap;gap:.45rem}
+.history-actions button {color:#13594e;background:#e5f4ee;padding:.6rem;border-radius:.5rem}
+.history-actions button:first-child {background:#17665a;color:white}
+
+.history-row {display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start}
+.history-row label {display:grid;place-items:center;height:44px;cursor:pointer}
+.history-row input[type=checkbox] {width:20px;height:20px;accent-color:#17665a}
+.history-row:has(:checked) {background:#e8f6f2;border-radius:.5rem}
+.history-add {width:100%;margin-top:.5rem;background:#17665a;color:white;font-weight:700;border-radius:.6rem;padding:.75rem}
