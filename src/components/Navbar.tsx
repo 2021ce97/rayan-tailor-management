@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Language, ShopSettings } from '../types';
 import { translations } from '../translations/i18n';
 import { 
-  ArrowLeft, LayoutGrid, LogOut, PlusCircle, ClipboardList, Users,
+  ArrowLeft, LayoutGrid, LogOut, Receipt, ClipboardList, Users,
   Globe, 
   ChevronDown,
   Check,
@@ -183,7 +183,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
     </header>
     <nav className="phone-nav no-print" aria-label={t.menu}>{([
-      ['home',t.menu,LayoutGrid],['new_order',t.newOrder,PlusCircle],['dashboard',t.dashboard,ClipboardList],['customers',t.customers,Users]
+      ['home',t.menu,LayoutGrid],['dashboard',t.dashboard,ClipboardList],['sales_history',t.salesHistory,Receipt],['customers',t.customers,Users]
     ] as const).map(([tab,label,Icon])=><button type="button" key={tab} aria-current={currentTab===tab ? "page" : undefined} onClick={()=>{if(currentTab!==tab)onTabChange(tab)}}><Icon size={18}/><span>{label}</span></button>)}</nav></>
   );
 };

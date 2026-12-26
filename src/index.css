@@ -349,15 +349,8 @@
 .atelier-banner h1 { font-weight:850; line-height:1.2; margin-block:.8rem .45rem; font-size:clamp(1.8rem,5vw,3.6rem); }
 .atelier-banner span { color:#deedf2; }
 .atelier-scissors { width:clamp(4rem,13vw,9rem); height:auto; flex:none; color:#fbc785; transform:rotate(-13deg); }
-.atelier-home h2 { font-weight:800; font-size:1.15rem; margin:1.65rem 0 .8rem; }
-.atelier-tiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.8rem; }
-.atelier-tiles button { display:flex; align-items:center; text-align:start; gap:.85rem; padding:1.05rem; min-height:5.5rem; border:1px solid #d1dbe2; border-radius:1rem; background:white; color:#182d40; box-shadow:0 3px 12px #18335108; cursor:pointer; }
-.atelier-tiles button:hover,.atelier-tiles button:focus-visible { border-color:#146f75; background:#f2fbfa; }
-.atelier-icon { color:white; flex:none; display:grid; place-items:center; width:3rem; height:3rem; border-radius:.85rem; }
 .atelier-arrow { margin-inline-start:auto; flex:none; color:#66778a; }
 [dir=rtl] .atelier-arrow { transform:scaleX(-1); }
-@media(max-width:800px){.atelier-tiles{grid-template-columns:repeat(2,minmax(0,1fr));}}
-@media(max-width:520px){.atelier-tiles{grid-template-columns:1fr;gap:.5rem}.atelier-tiles button{min-height:4rem;padding:.7rem .9rem;}}
 
 .rayan-login { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(19rem,.9fr); width:min(56rem,94vw); margin:1rem auto; z-index:1; border-radius:1.5rem; overflow:hidden; background:#132547; box-shadow:0 22px 60px #020b2390; }
 .rayan-photo { position:relative; isolation:isolate; min-height:22rem; display:flex; align-items:end; padding:2rem; }
@@ -383,8 +376,6 @@
 .rayan-workspace table thead tr {background:#19375d;color:white;}
 .rayan-workspace table thead th {color:inherit;}
 .rayan-workspace table tbody tr:nth-child(even){background-color:#edf3fa66;}
-.atelier-tiles button{min-height:3.8rem;padding:.6rem .8rem;}
-.atelier-home h2{margin:1rem 0 .45rem;}
 }
 .rayan-delivery {display:grid;gap:.85rem;padding:1rem;background:white;border:1px solid #d1ddec;border-radius:1rem;color:#182d45;}
 .rayan-delivery h1 {display:flex;align-items:center;gap:.6rem;background:#16478a;color:white;padding:.8rem 1rem;border-radius:.65rem;font-weight:750;}
@@ -427,7 +418,6 @@
 .rayan-workspace .ui-panel {padding:.55rem .65rem;}
 .rayan-workspace table :is(th,td){padding:.22rem .42rem;line-height:1.2;}
 .rayan-workspace .space-y-3>:not(:last-child){margin-block-end:.42rem;}
-.rayan-workspace .atelier-tiles{gap:.4rem;}.atelier-tiles button{min-height:2.9rem;padding:.35rem .6rem;}.atelier-icon{width:2.1rem;height:2.1rem;border-radius:.5rem;}
 }
 
 .expense-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.35rem;}
@@ -458,8 +448,6 @@ body:lang(fa), body:lang(ps), .rayan-tracking:is(:lang(fa),:lang(ps)) { font-fam
   .delivery-list button {display:grid;grid-template-columns:auto minmax(0,1fr);gap:.15rem .5rem;}
   .delivery-list button span:last-child{grid-column:2;}
   .design-editor .grid-cols-3 {grid-template-columns:1fr;}
-  .atelier-tiles {grid-template-columns:repeat(2,minmax(0,1fr));}
-  .atelier-tiles button {flex-direction:column;align-items:flex-start;gap:.45rem;min-height:4.7rem;}
   .atelier-arrow{display:none;}
   .rayan-login{width:min(96%,36rem);}
   .rayan-workspace table{overflow-wrap:anywhere;}
@@ -537,7 +525,6 @@ body:lang(fa), body:lang(ps), .rayan-tracking:is(:lang(fa),:lang(ps)) { font-fam
 .statement-totals div { border: 1px solid #a8cfc4; border-radius: .5rem; background: #d6eee5; padding: .55rem; }
 .statement-totals dd { font-weight: 800; }
 .statement-note { font-size: .78rem; color: #365069; margin-top: .65rem; }
-.atelier-home .atelier-tiles button { min-height: 4.15rem; }
 .atelier-banner { border-bottom: 4px solid #e7af57; }
 @media (max-width: 767px) {
   .rayan-workspace .shop-form :is(input:not([type="checkbox"],[type="radio"]),select,textarea) { font-size: 1rem; }
@@ -712,3 +699,19 @@ dialog.garment-editor{margin:auto;width:min(54rem,calc(100% - 1rem));max-height:
 @media(max-width:767px){header:has(.global-search){padding-bottom:2.8rem;position:relative}.global-search{position:absolute;bottom:.25rem;inset-inline:1rem;width:auto}.directory-table{overflow:auto}.directory-table td,.directory-table th{overflow-wrap:anywhere}}
 
 .line-price,.line-subtotal{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.35rem;margin-top:.5rem;font-size:.78rem}.line-price{position:relative;z-index:1}.line-price input{width:7rem;max-width:100%;padding:.45rem;border:1px solid #91afa8;background:white;border-radius:.5rem}.line-subtotal{border-top:1px solid #bbd1cb;padding-top:.4rem}
+
+.menu-filters {display:flex;flex-wrap:wrap;gap:.3rem;margin:1rem 0 .75rem}
+.menu-filters button {padding:.45rem .8rem;border-radius:2rem;color:#374d62;font-size:.81rem;font-weight:650;cursor:pointer}
+.menu-filters button:hover {background:#ffffffa8}
+.menu-filters button[aria-pressed=true] {background:#143855;color:white}
+.atelier-tiles {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.7rem}
+.atelier-tiles button {display:flex;align-items:center;text-align:start;gap:.65rem;min-height:5rem;padding:.65rem;background:white;color:#16344d;border:1px solid #c6d6e5;border-radius:.85rem;box-shadow:0 3px 8px #17395608;cursor:pointer;font-size:.88rem}
+.atelier-tiles strong {overflow-wrap:anywhere;line-height:1.35}
+.atelier-icon {flex:none;display:grid;place-items:center;width:3rem;height:3rem;border:1px solid;border-radius:.75rem}
+@media(max-width:1100px){.atelier-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){
+  .atelier-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+  .atelier-tiles button{flex-direction:column;justify-content:center;text-align:center;padding:.7rem .35rem;gap:.45rem}
+  .atelier-arrow{display:none}
+  .menu-filters button{padding:.45rem .5rem;font-size:.76rem;flex:auto}
+}
