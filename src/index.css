@@ -707,7 +707,16 @@ dialog.garment-editor{margin:auto;width:min(54rem,calc(100% - 1rem));max-height:
 .atelier-tiles {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.7rem}
 .atelier-tiles button {display:flex;align-items:center;text-align:start;gap:.65rem;min-height:5rem;padding:.65rem;background:white;color:#16344d;border:1px solid #c6d6e5;border-radius:.85rem;box-shadow:0 3px 8px #17395608;cursor:pointer;font-size:.88rem}
 .atelier-tiles strong {overflow-wrap:anywhere;line-height:1.35}
-.atelier-icon {flex:none;display:grid;place-items:center;width:3rem;height:3rem;border:1px solid;border-radius:.75rem}
+.atelier-icon {flex:none;display:grid;place-items:center;width:3.5rem;height:3.5rem;border:1px solid;border-radius:.8rem}
+.menu-illustration {
+  width: 84%;
+  aspect-ratio: 1;
+  background: url('/menu-illustrations.png') no-repeat;
+  background-size: 500% 200%;
+}
+@media (max-width:760px) {
+  .atelier-icon {width:3.25rem;height:3.25rem}
+}
 @media(max-width:1100px){.atelier-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){
   .atelier-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}

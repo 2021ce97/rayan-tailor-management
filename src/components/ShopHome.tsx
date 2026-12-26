@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, ChartColumn, ClipboardList, ChartNoAxesCombined, PackageCheck, Boxes, Layers, Scissors, Settings2, Store, BookUser, Wallet, Receipt } from 'lucide-react';
+import { ChevronRight, Scissors, Store } from 'lucide-react';
 import type { Language } from '../types';
 import { translations } from '../translations/i18n';
 
@@ -12,12 +12,12 @@ export function ShopHome({language, name, onSelect}: {language: Language; name: 
   const reports = language === 'en' ? 'Reports' : language === 'fa' ? 'گزارش‌ها' : 'راپورونه';
   const delivery = language === 'en' ? 'Customer delivery' : language === 'fa' ? 'تحویل به مشتری' : 'پېرودونکي ته سپارل';
   const tiles = [
-    ['overview',language === 'en' ? 'Overview' : language === 'fa' ? 'خلاصه' : 'لنډیز',ChartNoAxesCombined,'#164795'],
-    ['dashboard', t.dashboard, ClipboardList, '#124e77'],
-    ['delivery', delivery, PackageCheck, '#126055'], ['customers', t.customers, BookUser, '#096455'], ['fabrics', t.fabricInventory, Layers, '#604495'],
-    ['products', t.products, Boxes, '#a83d63'], ['sales_history', t.salesHistory, Receipt, '#15566c'],
-    ['expenses', t.expenses, Wallet, '#8b5318'], ['reports', reports, ChartColumn, '#3655a4'],
-    ['settings', t.designAndSettings, Settings2, '#425468'],
+    ['overview',language === 'en' ? 'Overview' : language === 'fa' ? 'خلاصه' : 'لنډیز','0% 0%','#164795'],
+    ['dashboard', t.dashboard, '25% 0%', '#124e77'],
+    ['delivery', delivery, '50% 0%', '#126055'], ['customers', t.customers, '75% 0%', '#096455'], ['fabrics', t.fabricInventory, '100% 0%', '#604495'],
+    ['products', t.products, '0% 100%', '#a83d63'], ['sales_history', t.salesHistory, '25% 100%', '#15566c'],
+    ['expenses', t.expenses, '50% 100%', '#8b5318'], ['reports', reports, '75% 100%', '#3655a4'],
+    ['settings', t.designAndSettings, '100% 100%', '#425468'],
   ] as const;
   const groups: {id:string; name:string; tabs:string[]}[] = [
     {id: 'all', name: t.all, tabs: tiles.map(([tab]) => tab)},
@@ -43,10 +43,10 @@ export function ShopHome({language, name, onSelect}: {language: Language; name: 
         ))}
       </div>
       <div className="atelier-tiles">
-        {tiles.filter(([tab]) => active.tabs.includes(tab)).map(([tab,label,Icon,color]) => (
+        {tiles.filter(([tab]) => active.tabs.includes(tab)).map(([tab,label,position,color]) => (
           <button type="button" key={tab} onClick={() => onSelect(tab)}>
             <span className="atelier-icon" style={{color, backgroundColor:color+'14', borderColor:color+'28'}}>
-              <Icon size={28} strokeWidth={1.8} aria-hidden="true"/>
+              <span className="menu-illustration" aria-hidden="true" style={{backgroundPosition:position}}/>
             </span>
             <strong>{label}</strong>
             <ChevronRight size={16} className="atelier-arrow" aria-hidden="true"/>
