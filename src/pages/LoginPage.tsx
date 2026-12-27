@@ -149,7 +149,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
       {/* Main Login Card Container */}
       <main className="rayan-login">
-        <div className="rayan-photo"><img src="/tailor-workshop.jpg" alt="" /><h1>{shopTitle}</h1>
+        <div className="rayan-photo"><h1>{shopTitle}</h1>
           <p>{language === 'fa' ? 'با دقت بدوزید، با نظم مدیریت کنید، با اطمینان رشد کنید.' : language === 'ps' ? 'په دقت یې وګنډئ، په نظم یې اداره کړئ، په ډاډ وده وکړئ.' : 'Stitch with care. Manage with ease. Grow with confidence.'}</p>
         </div>
         <div className="rayan-signin">

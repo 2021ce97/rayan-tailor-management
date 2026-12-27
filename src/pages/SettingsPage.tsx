@@ -688,7 +688,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-16 animate-in fade-in duration-200">
+    <div data-setting={activeTab} className="settings-hub space-y-3 pb-16">
       {/* Header Banner */}
       <div className="flex flex-wrap items-center justify-between gap-4 bg-surface p-5 rounded-2xl border border-line shadow-xs">
         <div>
@@ -710,107 +710,22 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        {[
-          language === 'fa' ? 'لباس را انتخاب کنید' : language === 'ps' ? 'کالي وټاکئ' : 'Choose a garment',
-          language === 'fa' ? 'اندازه‌ها را تنظیم کنید' : language === 'ps' ? 'اندازې تنظیم کړئ' : 'Set measurement fields',
-          language === 'fa' ? 'گزینه‌های دیزاین را بسازید' : language === 'ps' ? 'د ډیزاین انتخابونه جوړ کړئ' : 'Add design choices',
-        ].map((step, index) => (
-          <div key={step} className="flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs font-bold text-stone-700">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-stone-950 text-[10px] text-teal-300">{index + 1}</span>
-            <span>{step}</span>
-          </div>
+      <nav className="settings-nav" aria-label={t.designAndSettings}>
+        {([
+          ['garments', Shirt, language === 'fa' ? 'انواع لباس' : language === 'ps' ? 'د جامو ډولونه' : 'Garment types'],
+          ['measurements', Scissors, t.measurementSettings],
+          ['design', Sparkles, t.designTemplates],
+          ['shop', Building2, t.shopProfile],
+          ['receipt', Printer, language === 'fa' ? 'رسید و پرینتر' : language === 'ps' ? 'رسید او پرینټر' : 'Receipts & printer'],
+          ['backup', Database, t.backupAndRestore],
+        ] as const).map(([id, Icon, label]) => (
+          <button key={id} type="button" data-setting={id} aria-pressed={activeTab === id} onClick={() => handleTabClick(id)}>
+            <Icon size={19} aria-hidden="true" />
+            <span>{label}</span>
+          </button>
         ))}
-      </div>
+      </nav>
 
-      {/* Main Tabs Navigation */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-line pb-2">
-        <button
-          onClick={() => handleTabClick('garments')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-            activeTab === 'garments'
-              ? 'bg-ink text-accent-soft font-black shadow-xs'
-              : 'bg-surface text-muted hover:bg-surface-muted border border-line'
-          }`}
-        >
-          <Shirt className="w-4 h-4" />
-          <span>{t.garmentCategories || 'انواع لباس / کالي'}</span>
-          <span className="px-1.5 py-0.2 bg-teal-100 text-teal-800 rounded-full text-[10px] font-mono font-bold">
-            {garmentTypes.length}
-          </span>
-        </button>
-
-        <button
-          onClick={() => handleTabClick('measurements')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-            activeTab === 'measurements'
-              ? 'bg-ink text-accent-soft font-black shadow-xs'
-              : 'bg-surface text-muted hover:bg-surface-muted border border-line'
-          }`}
-        >
-          <Scissors className="w-4 h-4" />
-          <span>{t.measurementSettings}</span>
-          <span className="px-1.5 py-0.2 bg-teal-100 text-teal-800 rounded-full text-[10px] font-mono font-bold">
-            {fields.length}
-          </span>
-        </button>
-
-        <button
-          onClick={() => handleTabClick('design')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-            activeTab === 'design'
-              ? 'bg-ink text-accent-soft font-black shadow-xs'
-              : 'bg-surface text-muted hover:bg-surface-muted border border-line'
-          }`}
-        >
-          <Sparkles className="w-4 h-4" />
-          <span>{t.designTemplates}</span>
-          <span className="px-1.5 py-0.2 bg-teal-100 text-teal-800 rounded-full text-[10px] font-mono font-bold">
-            {categories.length}
-          </span>
-        </button>
-
-        <button
-          onClick={() => handleTabClick('shop')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-            activeTab === 'shop'
-              ? 'bg-ink text-accent-soft font-black shadow-xs'
-              : 'bg-surface text-muted hover:bg-surface-muted border border-line'
-          }`}
-        >
-          <Building2 className="w-4 h-4" />
-          <span>{t.shopProfile}</span>
-        </button>
-
-        <button
-          onClick={() => handleTabClick('receipt')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-            activeTab === 'receipt'
-              ? 'bg-ink text-accent-soft font-black shadow-xs'
-              : 'bg-surface text-muted hover:bg-surface-muted border border-line'
-          }`}
-        >
-          <Printer className="w-4 h-4" />
-          <span>{language === 'fa' ? 'تنظیمات رسید و پرینتر' : language === 'ps' ? 'د رسید او پرینټر ترتیبات' : 'Receipt Settings'}</span>
-          <span className="px-1.5 py-0.2 bg-teal-100 text-teal-800 rounded-full text-[10px] font-mono font-bold uppercase">
-            {shop.receiptFormat === 'a4' ? 'A4' : shop.receiptFormat === 'thermal58' ? '58mm' : '80mm'}
-          </span>
-        </button>
-
-        <button
-          onClick={() => handleTabClick('backup')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-            activeTab === 'backup'
-              ? 'bg-ink text-accent-soft font-black shadow-xs'
-              : 'bg-surface text-muted hover:bg-surface-muted border border-line'
-          }`}
-        >
-          <Database className="w-4 h-4" />
-          <span>{t.backupAndRestore}</span>
-        </button>
-      </div>
-
-      {/* ================= TAB 1: GARMENT CATEGORIES ================= */}
       {activeTab === 'garments' && (
         <div className="settings-section tone-blue space-y-6">
           {/* Add New Garment Category Box */}
@@ -1967,7 +1882,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
 
       {/* ================= TAB 5: RECEIPT SETTINGS ================= */}
       {activeTab === 'receipt' && (
-        <ReceiptSettingsPanel
+        <div className="printer-panel"><ReceiptSettingsPanel
           shopSettings={shop}
           language={language}
           onUpdateShopSettings={(updated) => {
@@ -1976,7 +1891,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
             showNotification(language === 'fa' ? 'تنظیمات رسید ذخیره شد' : 'Receipt settings saved');
           }}
           onSettingsUpdated={onSettingsUpdated}
-        />
+        /></div>
       )}
 
       {/* ================= TAB 6: BACKUP & RESTORE ================= */}

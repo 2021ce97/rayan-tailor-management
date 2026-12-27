@@ -190,17 +190,19 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
   const customerPrintRef = useRef<HTMLDivElement>(null);
 
   // Shop details by language
-  const shopName = language === 'ps' 
-    ? (shopSettings.shopNamePs || shopSettings.shopNameEn) 
-    : language === 'fa' 
-    ? (shopSettings.shopNameFa || shopSettings.shopNameEn) 
-    : shopSettings.shopNameEn;
-
-  const shopAddress = language === 'ps' 
-    ? (shopSettings.addressPs || shopSettings.addressEn) 
-    : language === 'fa' 
-    ? (shopSettings.addressFa || shopSettings.addressEn) 
-    : shopSettings.addressEn;
+  const localized = (en?: string, fa?: string, ps?: string) =>
+    [language === 'ps' ? ps : language === 'fa' ? fa : en, en, fa, ps]
+      .find(value => value?.trim())?.trim() || '';
+  const shopName = localized(shopSettings.shopNameEn, shopSettings.shopNameFa, shopSettings.shopNamePs) || 'Rayan Tailor Management';
+  const shopAddress = localized(shopSettings.addressEn, shopSettings.addressFa, shopSettings.addressPs);
+  const footer = localized(shopSettings.receiptFooterEn, shopSettings.receiptFooterFa, shopSettings.receiptFooterPs);
+  const phones = [...new Set([shopSettings.phone1?.trim(), shopSettings.phone2?.trim()].filter(Boolean))];
+  const shopContact = <div className="min-w-0 text-center leading-tight [overflow-wrap:anywhere]">
+    <h1 dir="auto" className="text-base font-black font-serif">{shopName}</h1>
+    {phones.length > 0 && <div dir="ltr" className="font-mono text-[11px] font-bold">{phones.join(' · ')}</div>}
+    {shopSettings.whatsapp?.trim() && <div dir="ltr" className="text-[10px]">WhatsApp · {shopSettings.whatsapp}</div>}
+  </div>;
+  const receiptNote = footer && <p dir="auto" className="mt-1 text-center text-[10px] font-bold whitespace-pre-line [overflow-wrap:anywhere]">{footer}</p>;
 
   const currencySymbol = language === 'ps'
     ? (shopSettings.currencyPs || 'افغانۍ')
@@ -222,7 +224,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
         const field = fieldByKey.get(key);
         const legacyField = LEGACY_MEASUREMENT_FIELDS[key];
         const label = field
-          ? (language === 'ps' ? field.labelPs : language === 'fa' ? field.labelFa : field.labelEn)
+          ? localized(field.labelEn, field.labelFa, field.labelPs) || humanizeStoredKey(key)
           : legacyField?.[language] || humanizeStoredKey(key);
         const sortOrder = field?.sortOrder ?? legacyField?.sortOrder ?? 10_000 + sourceIndex;
         return {
@@ -247,10 +249,10 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
           item => item.nameEn === value || item.nameFa === value || item.namePs === value
         );
         const title = category
-          ? (language === 'ps' ? category.titlePs : language === 'fa' ? category.titleFa : category.titleEn)
+          ? localized(category.titleEn, category.titleFa, category.titlePs) || humanizeStoredKey(key)
           : humanizeStoredKey(key);
         const displayValue = option
-          ? (language === 'ps' ? option.namePs : language === 'fa' ? option.nameFa : option.nameEn)
+          ? localized(option.nameEn, option.nameFa, option.namePs) || value
           : value;
         return {
           key,
@@ -273,6 +275,8 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
   // Garment type translation
   const garmentKeys = ['perahanTunban', 'waistcoat', 'suit', 'coatKorti', 'kameezShalwar', 'kurta', 'otherGarment'] as const;
   const localizeGarmentType = (garmentType: string) => {
+    if (/^(kamiz and tunban|perahan tunban|perahan_tunban)$/i.test(garmentType)) return t.perahanTunban;
+    if (/^(waistcoat|wescott|westcoat)$/i.test(garmentType)) return t.waistcoat;
     const garmentKey = garmentKeys.find(key =>
       translations.en[key] === garmentType || translations.fa[key] === garmentType || translations.ps[key] === garmentType
     );
@@ -336,7 +340,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
 
   // Download PDF
   const handleDownloadPdf = async (modeToDownload: ReceiptSlipMode = activeMode) => {
-    if (activeMode !== modeToDownload) flushSync(() => setActiveMode(modeToDownload));
+    if (modeToDownload === 'tailor' && printFormat === 'a6') return downloadSheets([order], sheetIndex);
     // Quick download buttons can be used from either preview tab.
     if (modeToDownload !== activeMode) {
       flushSync(() => setActiveMode(modeToDownload));
@@ -377,7 +381,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
   const renderTailorSlip = (ref?: React.RefObject<HTMLDivElement | null>, selectedSheet = sheet) => (
     <div 
       ref={ref}
-      className="tailor-slip-sheet bg-white text-[#1A1A1A] p-3 text-xs border-2 border-stone-950 font-sans shadow-xs relative select-text"
+      data-paper={printFormat} className="tailor-slip-sheet bg-white text-[#1A1A1A] p-3 text-xs border-2 border-stone-950 font-sans shadow-xs relative select-text"
       style={{
         width: printFormat === 'a6' ? '99mm' : printFormat === 'a5' ? '138mm' : '100%',
         maxWidth: printFormat === 'a4' ? '180mm' : '100%',
@@ -391,15 +395,12 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
         <div className="flex h-14 items-center justify-center">
           <QrCodeView value={SHOP_QR_URL} size={54} label="Shop website QR code" />
         </div>
-        <div className="min-w-0 text-center">
-          <h1 className="text-base sm:text-lg font-black tracking-tight text-stone-950 font-serif leading-tight break-words">{shopName}</h1>
-          <span className="inline-block mt-0.5 rounded-full bg-stone-950 px-3 py-0.5 font-mono text-[11px] font-black text-white">{shopSettings.phone1 || ''}</span>
-        </div>
+        {shopContact}
         <div className="flex h-12 items-center justify-center">
           {showLogo && <img src={logoUrl} alt={shopName} className="h-12 w-12 object-contain" />}
         </div>
       </div>
-      <p className="text-center text-[8.5px] font-semibold border-b border-stone-500 pb-1 mb-1">{shopAddress}</p>
+      {shopAddress && <p dir="auto" className="text-center text-[10px] font-semibold border-b border-stone-500 pb-1 mb-1 [overflow-wrap:anywhere]">{shopAddress}</p>}
 
       {/* 2. Order & Customer Info Strip */}
       <div className="grid grid-cols-2 border-2 border-stone-950 divide-x-2 divide-stone-950 text-[10px] font-bold bg-white mb-1">
@@ -409,11 +410,11 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
         </div>
         <div className="p-1 flex items-center justify-between">
           <span className="text-stone-700 text-[9.5px]">{dict.customer}:</span>
-          <span className="font-black text-stone-950 truncate max-w-[120px] text-xs">{order.customerName}</span>
+          <span className="font-black text-stone-950 min-w-0 [overflow-wrap:anywhere] text-xs">{order.customerName}</span>
         </div>
       </div>
       <div className="grid grid-cols-2 border-x-2 border-b-2 border-stone-950 divide-x-2 divide-stone-950 text-[10px] font-bold mb-1.5 -mt-1">
-        <div className="p-1 flex items-center justify-between"><span className="text-stone-700">{dict.contact}:</span><span className="font-mono">{order.customerPhone || '---'}</span></div>
+        <div className="p-1 flex items-center justify-between"><span className="text-stone-700">{dict.contact}:</span><span dir="ltr" className="font-mono">{order.customerPhone || '---'}</span></div>
         <div className="p-1 flex items-center justify-between"><span className="text-stone-700">{dict.returnDate}:</span><span className="font-mono">{formattedDeliveryDate || '---'}</span></div>
       </div>
 
@@ -446,9 +447,9 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
                   {rows.map((row, index) => (
                     <tr key={`${item.id}-row-${index}`} className="h-7">
                       <td className="border-e-2 border-b border-stone-500 px-1.5 py-1 font-black text-stone-950">{row.measurement?.label || ''}</td>
-                      <td className="border-e-2 border-b border-stone-500 px-1 py-1 text-center font-mono text-[13px] font-black leading-none">{row.measurement?.value || ''}</td>
+                      <td className="border-e-2 border-b border-stone-500 px-1 py-1 text-center font-mono text-[13px] font-black leading-none"><bdi dir="ltr">{row.measurement?.value || ''}</bdi></td>
                       <td className="border-e-2 border-b border-stone-500 px-1.5 py-1 font-bold text-stone-800">{row.design?.title || ''}</td>
-                      <td className="border-b border-stone-500 px-1.5 py-1 font-black text-stone-950">{row.design ? String(row.design.value) : ''}</td>
+                      <td className="border-b border-stone-500 px-1.5 py-1 font-black text-stone-950"><bdi>{row.design ? String(row.design.value) : ''}</bdi></td>
                     </tr>
                   ))}
                 </tbody>
@@ -516,7 +517,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
           </div>
         </div>
       )}
-
+      {receiptNote}
     </div>
   );
 
@@ -540,16 +541,13 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
         <div className="flex h-14 items-center justify-center">
           <QrCodeView value={SHOP_QR_URL} size={54} label="Shop website QR code" />
         </div>
-        <div className="min-w-0 text-center">
-          <h1 className="text-base sm:text-lg font-black tracking-tight text-stone-950 font-serif leading-tight break-words">{shopName}</h1>
-          <span className="inline-block mt-0.5 rounded-full bg-stone-950 px-3 py-0.5 font-mono text-[11px] font-black text-white">{shopSettings.phone1 || ''}</span>
-        </div>
+        {shopContact}
         <div className="flex h-12 items-center justify-center">
           {showLogo && <img src={logoUrl} alt={shopName} className="h-12 w-12 object-contain" />}
         </div>
       </div>
       <div className="mb-1.5 flex items-center justify-between border-b border-stone-500 px-1 pb-1 text-[8.5px] font-semibold">
-        <span className="truncate">{shopAddress}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]" dir="auto">{shopAddress}</span>
         <span className="ms-2 shrink-0 font-mono font-black">{dict.bill}: {order.orderNumber}</span>
       </div>
 
@@ -582,11 +580,11 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
         <div className="grid grid-cols-2 divide-x-2 divide-stone-950 p-1">
           <div className="flex items-center justify-between px-1">
             <span className="text-stone-700 text-[9.5px]">{dict.customer}:</span>
-            <span className="font-black text-stone-950 truncate max-w-[110px] text-xs">{order.customerName}</span>
+            <span className="font-black text-stone-950 min-w-0 [overflow-wrap:anywhere] text-xs">{order.customerName}</span>
           </div>
           <div className="flex items-center justify-between px-1">
             <span className="text-stone-700 text-[9.5px]">{dict.contact}:</span>
-            <span className="font-mono text-stone-950 font-bold text-xs">{normalizeDigits(order.customerPhone)}</span>
+            <span dir="ltr" className="font-mono text-stone-950 font-bold text-xs">{normalizeDigits(order.customerPhone)}</span>
           </div>
         </div>
         <div className="bg-white px-2 py-1">
@@ -650,12 +648,12 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
 
       {/* 7. Footer Thank you Note & Attribution */}
       <div className="text-center pt-1.5 border-t border-dotted border-stone-300 text-[9px] text-stone-600">
-        <p className="font-bold">{language === 'ps' ? shopSettings.receiptFooterPs : language === 'fa' ? shopSettings.receiptFooterFa : shopSettings.receiptFooterEn}</p>
+        {receiptNote}
       </div>
     </div>
   );
 
-  const downloadSheets = async (records: Order[]) => {
+  const downloadSheets = async (records: Order[], onlySheet?: number) => {
     setIsGeneratingPdf(true);
     setExportError('');
     try {
@@ -667,15 +665,17 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
         await document.fonts.ready;
         const root = exportRef.current!;
         for(let attempt=0;attempt<50 && root.querySelector('[data-qr-loading="true"]');attempt++) await new Promise(resolve=>setTimeout(resolve,50));
-        for(const node of root.querySelectorAll<HTMLElement>('.tailor-slip-sheet')){
+        const sheets = Array.from<HTMLElement>(root.querySelectorAll<HTMLElement>('.tailor-slip-sheet'));
+        for(const [index,node] of sheets.entries()){
+          if (onlySheet !== undefined && index !== onlySheet) continue;
           const image = await toPng(node,{pixelRatio:2,backgroundColor:'#fff',style:{margin:'0',transform:'none'}});
           if(page++) pdf.addPage();
           const scale=Math.min((pdf.internal.pageSize.getWidth()-8)/node.offsetWidth,(pdf.internal.pageSize.getHeight()-8)/node.offsetHeight);
-          pdf.addImage(image,'PNG',4,4,node.offsetWidth*scale,node.offsetHeight*scale);
+          pdf.addImage(image,'PNG',(pdf.internal.pageSize.getWidth()-node.offsetWidth*scale)/2,4,node.offsetWidth*scale,node.offsetHeight*scale);
         }
       }
       if (!page) throw Error(t.noDataFound);
-      pdf.save(records.length===1 ? 'Tailor-'+records[0].orderNumber+'.pdf' : 'All-tailor-orders.pdf');
+      pdf.save(records.length===1 ? 'Tailor-'+records[0].orderNumber+(onlySheet === undefined ? '' : '-'+(onlySheet+1))+'.pdf' : 'All-tailor-orders.pdf');
     } catch(error) { setExportError(String(error)); }
     finally {setExportOrder(null);setIsGeneratingPdf(false);}
   };
@@ -815,7 +815,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
             {orders.length>1 && <button type="button" disabled={isGeneratingPdf} onClick={()=>downloadSheets(orders)}>{language==='en'?'PDF · All orders':language==='fa'?'PDF · همه سفارش‌ها':'PDF · ټول فرمایشونه'} ({orders.length})</button>}
             {exportError && <p role="alert">{exportError}</p>}
           </div>}
-          {exportOrder && <div aria-hidden="true" className="export-sheets" ref={exportRef}><ReceiptSlipModal sheetsOnly order={exportOrder} {...{language,shopSettings,measurementFields,designCategories,onClose}}/></div>}
+          {exportOrder && <div aria-hidden="true" className="export-sheets" ref={exportRef}><ReceiptSlipModal sheetsOnly order={exportOrder} shopSettings={{...shopSettings,receiptFormat:printFormat}} {...{language,measurementFields,designCategories,onClose}}/></div>}
           <div ref={mainPrintRef} className="print-main-wrapper flex flex-col gap-6 w-full items-center">
             {activeMode === 'tailor' && renderTailorSlip(tailorPrintRef)}
             {activeMode === 'customer' && renderCustomerReceipt(customerPrintRef)}

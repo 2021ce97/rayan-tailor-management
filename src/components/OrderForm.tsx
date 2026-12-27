@@ -773,10 +773,11 @@ export const OrderForm: React.FC<OrderFormProps> = ({
             </div>
 
             <div className="rounded-lg bg-sky-50 px-3 py-2 text-[11px] font-semibold text-sky-900 border border-sky-100">
-              {language === 'en' ? 'Measurements and design below are for' : language === 'fa' ? 'اندازه و دیزاین پایین مربوط به' : 'لاندې اندازې او ډیزاین د دې لپاره دي'}: <strong>{localizedActiveGarmentName}</strong>
+              {language === 'en' ? 'Tap a garment name to edit measurements and design' : language === 'fa' ? 'برای ویرایش اندازه و دیزاین روی نام لباس بزنید' : 'د اندازو او ډیزاین د سمون لپاره د کالي پر نوم کلیک وکړئ'}
             </div>
           </div>
         </section>
+<div className="order-details">
 <section id="order-fabric" className="ui-panel tone-clay bg-surface p-3 sm:p-3.5 rounded-2xl border border-stone-200 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between border-b border-stone-100 pb-3">
             <div className="flex items-center gap-2 text-stone-900 font-extrabold text-sm">
@@ -966,7 +967,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                     type="text"
                     value={fabricName}
                     onChange={e => setFabricName(e.target.value)}
-                    placeholder="مثال: تکه نخی کرمی آورده شد..."
+                    placeholder={local("e.g. cream cotton", "مثال: تکه نخی کرمی", "لکه کریمي پنبه يي ټوکر")}
                     className="w-full px-3 py-2 bg-surface border border-teal-300 rounded-xl text-xs font-bold text-stone-900 focus:outline-hidden focus:ring-1 focus:ring-teal-600"
                   />
                 </div>
@@ -1282,6 +1283,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
             </div>
           </div>
         </section>
+</div>
 </div>
 <div className="order-save-bar no-print">
           <button

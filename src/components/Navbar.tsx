@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Language, ShopSettings } from '../types';
 import { translations } from '../translations/i18n';
 import { 
-  ArrowLeft, LayoutGrid, LogOut, Receipt, ClipboardList, Users,
+  ArrowLeft, LayoutGrid, LogOut, Receipt, Scissors, Users,
   Globe, 
   ChevronDown,
   Check,
@@ -60,9 +60,9 @@ export const Navbar: React.FC<NavbarProps> = ({
     language === 'fa' ? 'دری' : language === 'ps' ? 'پښتو' : 'English';
 
   return (
-    <><header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-md text-stone-900 border-b border-stone-200 shadow-xs no-print">
+    <><header className="shop-header sticky top-0 z-30 bg-surface/95 backdrop-blur-md text-stone-900 border-b border-stone-200 shadow-xs no-print">
       <div className="w-full px-4 sm:px-6">
-        <div className="flex items-center justify-between h-14 sm:h-16 gap-2 sm:gap-3 min-w-0">
+        <div className="flex items-center justify-between min-h-14 sm:min-h-16 gap-2 sm:gap-3 min-w-0">
           {/* Left / Start: Sidebar Toggle & Brand */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             {currentTab !== 'home' && <button type="button" className="nav-back" aria-label={language==='en'?'Back':language==='fa'?'بازگشت':'شاته'} onClick={onBack}><ArrowLeft size={20}/></button>}
@@ -86,7 +86,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
               <div className="min-w-0">
                 <h1 className="font-extrabold text-xs sm:text-base text-stone-900 tracking-tight leading-tight flex items-center gap-2 min-w-0">
-                  <span className="truncate block max-w-[42vw] sm:max-w-none">{shopTitle || 'Rayan Tailor Management'}</span>
+                  <span dir="auto" className="shop-title block">{shopTitle || shopSettings.shopNameEn || 'Rayan Tailor Management'}</span>
                 </h1>
                 <p className="text-[10px] text-teal-700 font-semibold hidden sm:block">
                   {t.appSubtitle}
@@ -128,7 +128,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 aria-label="Select Language"
               >
                 <Globe className="w-3.5 h-3.5 text-teal-600" />
-                <span className="hidden min-[380px]:inline">{currentLanguageLabel}</span>
+                <span className="hidden sm:inline">{currentLanguageLabel}</span>
                 <ChevronDown className={`w-3 h-3 text-stone-500 transition-transform ${isLangDropdownOpen ? 'rotate-180' : ''}`} />
               </button>
 
@@ -183,7 +183,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
     </header>
     <nav className="phone-nav no-print" aria-label={t.menu}>{([
-      ['home',t.menu,LayoutGrid],['dashboard',t.dashboard,ClipboardList],['sales_history',t.salesHistory,Receipt],['customers',t.customers,Users]
-    ] as const).map(([tab,label,Icon])=><button type="button" key={tab} aria-current={currentTab===tab ? "page" : undefined} onClick={()=>{if(currentTab!==tab)onTabChange(tab)}}><Icon size={18}/><span>{label}</span></button>)}</nav></>
+      ['home',t.menu,LayoutGrid],['dashboard',t.dashboard,Scissors],['sales_history',t.salesHistory,Receipt],['customers',t.customers,Users]
+    ] as const).map(([tab,label,Icon])=><button type="button" key={tab} aria-current={currentTab===tab ? "page" : undefined} onClick={()=>{if(currentTab!==tab)onTabChange(tab)}}>{tab === "dashboard" ? <img src="/order-scissors.png" alt="" width={20} height={20}/> : <Icon size={18}/>}<span>{label}</span></button>)}</nav></>
   );
 };
