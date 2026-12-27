@@ -170,8 +170,9 @@ export const OrderForm: React.FC<OrderFormProps> = ({
   const [fabricMeters, setFabricMeters] = useState<number | ''>((draft?.values.fabricMeters ?? initialOrder?.fabricMeters) || '');
 
   const [focusedField, setFocusedField] = useState<string>();
-  const [activeLineId, setActiveLineId] = useState(() => draft?.values.activeLineId || garmentSelections.find(item=>item.garmentType===draft?.values.garmentType)?.id || garmentSelections[0].id);
-  const activeLine = garmentSelections.find(item => item.id === activeLineId) || garmentSelections[0];
+  const emptyLine = useRef<GarmentLine>({id:"", garmentType:"", quantity:0, measurements:{}, designSelections:{}});
+  const [activeLineId, setActiveLineId] = useState(() => draft?.values.activeLineId || garmentSelections.find(item=>item.garmentType===draft?.values.garmentType)?.id || garmentSelections[0]?.id || '');
+  const activeLine = garmentSelections.find(item => item.id === activeLineId) || garmentSelections[0] || emptyLine.current;
   const { garmentType, measurements = {}, designSelections = {}, specialInstructions = '' } = activeLine;
   const [editorOpen, setEditorOpen] = useState(false);
   const [historyIds, setHistoryIds] = useState<string[]>([]);
@@ -192,7 +193,12 @@ export const OrderForm: React.FC<OrderFormProps> = ({
   // Pricing
   const [paidInput, setPaidInput] = useState<number | ''>(draft ? (draft.values.paidAmount || '') : initialOrder?.paidAmount || '');
   const totalAmount = garmentSelections.reduce((cents,item)=>cents+Math.round(lineTotal(item)*100),0)/100;
-  const paidAmount = Number(paidInput);
+  const savedPaid = Number(initialOrder?.paidAmount ?? 0);
+  const refundDue = Math.max(0, Math.round(savedPaid * 100) - Math.round(totalAmount * 100)) / 100;
+  const refundAttempt = useRef<{ key: string; id: string; refundedAt: string } | null>(null);
+  const [returned, setReturned] = useState(false);
+  useEffect(() => setReturned(false), [refundDue, initialOrder?.id, customerId, garmentSelections]);
+  const paidAmount = refundDue ? totalAmount : Number(paidInput);
 
   const [draftId] = useState(() => draft?.id || initialOrder?.id || 'ord_' + crypto.randomUUID());
   const values = { orderNumber, customerName, customerPhone, customerWhatsApp, customerId, garmentType, activeLineId, garmentSelections, isCustomerFabric, selectedFabricId, fabricName, fabricColor, fabricMeters: Number(fabricMeters), measurements, designSelections, specialInstructions, deliveryDate, orderDate, totalAmount, paidAmount };
@@ -207,12 +213,13 @@ export const OrderForm: React.FC<OrderFormProps> = ({
     }));
   }, [draft, draftId, draftOwner, initialOrder, orderNumber, customerName, customerPhone, customerWhatsApp, customerId, garmentType, garmentSelections, isCustomerFabric, selectedFabricId, fabricName, fabricColor, fabricMeters, measurements, designSelections, specialInstructions, deliveryDate, orderDate, totalAmount, paidAmount]);
 
-  const balanceAmount = Math.max(0, totalAmount - paidAmount);
+  const balanceAmount = Math.max(0, Math.round(totalAmount * 100) - Math.round(paidAmount * 100)) / 100;
   const paymentStatus: PaymentStatus = totalAmount <= 0 ? 'unpaid' : balanceAmount <= 0 ? 'paid' : paidAmount > 0 ? 'partial' : 'unpaid';
 
   const currencySymbol = shopSettings.currencySymbol || '؋';
 
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [refundConflict, setRefundConflict] = useState('');
   const [saveError, setSaveError] = useState<string>('');
 
   const normalizedOrderNumber = normalizeOrderNumber(orderNumber);
@@ -343,11 +350,14 @@ export const OrderForm: React.FC<OrderFormProps> = ({
     setGarmentSelections(current => current.map(item => item.id === id ? { ...item, quantity: 0, totalPrice: undefined } : item));
   };
 
-  const removeGarment = async (id: string) => {
-    if (garmentSelections.length <= 1 || !await confirmRemoval(language, garmentSelections.find(item => item.id === id)?.garmentType || id)) return;
+  const removeGarment = async (id: string, label: string) => {
+    const question = local('Remove this garment from the bill?', 'این لباس از بل حذف شود؟', 'دا کالی له بل څخه لرې شي؟');
+    if (!await confirmRemoval(language, label, question)) return;
+    setSaveError('');
     const next = garmentSelections.filter(item => item.id !== id);
     setGarmentSelections(next);
-    if (activeLine.id === id) setActiveLineId(next[0].id);
+    if (activeLine.id === id) setActiveLineId(next[0]?.id || '');
+    if (!next.length) document.querySelector<HTMLSelectElement>('.garment-picker')?.focus();
   };
 
   // Filtered measurement fields
@@ -449,6 +459,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
 
   // Save handler
   const handleSave = async () => {
+    if (refundConflict || isSaving) return;
     if (!normalizedOrderNumber) {
       setSaveError(language === 'fa' ? 'لطفاً شماره سفارش را وارد نمایید' : language === 'ps' ? 'مهرباني وکړئ د فرمایش شمېره ولیکئ' : 'Please enter an order number');
       return;
@@ -462,6 +473,10 @@ export const OrderForm: React.FC<OrderFormProps> = ({
       return;
     }
 
+    if (!garmentSelections.length) {
+      setSaveError(local('Add a garment before saving.', 'پیش از ذخیره یک لباس اضافه کنید.', 'له ثبت مخکې یو کالی زیات کړئ.'));
+      return;
+    }
     if (garmentSelections.some(item => !item.quantity)) {
       setSaveError(language === 'fa' ? 'تعداد هر لباس را وارد کنید.' : language === 'ps' ? 'د هرې جامې شمېر ولیکئ.' : 'Enter a quantity for each garment.');
       return;
@@ -472,6 +487,11 @@ export const OrderForm: React.FC<OrderFormProps> = ({
     }
     if (totalGarmentQuantity > 2147483647) {
       setSaveError(language === 'fa' ? 'تعداد لباس بیش از حد زیاد است.' : language === 'ps' ? 'د جامو شمېر ډېر زیات دی.' : 'The total garment quantity is too large.');
+      return;
+    }
+    if (refundDue && !returned) {
+      setSaveError(local('Confirm the refund in Payment before saving.', 'بازپرداخت را در بخش پرداخت تأیید کنید.', 'د ورکړې په برخه کې د پیسو بېرته ورکول تایید کړئ.'));
+      document.getElementById('refund-confirm')?.focus();
       return;
     }
     if (!Number.isFinite(totalAmount) || !Number.isFinite(paidAmount) || totalAmount < 0 || paidAmount < 0 || paidAmount > totalAmount) {
@@ -508,11 +528,18 @@ export const OrderForm: React.FC<OrderFormProps> = ({
           totalPrice: lineTotal(item),
           measurements: Object.fromEntries(Object.entries({...original?.measurements,...itemMeasurements}).filter(([key])=>measurements[key] !== '')) ,
           designSelections: {...original?.designSelections, ...itemDesignSelections},
-          fabricNotes: [fabricName, fabricColor].filter(Boolean).join(' - ') || undefined,
+          fabricNotes: original && fabricName === (initialOrder?.fabricName || '') && fabricColor === (initialOrder?.fabricColor || '')
+            ? original.fabricNotes
+            : [fabricName, fabricColor].filter(Boolean).join(' - ') || undefined,
           specialInstructions: specialInstructions || undefined,
         };
       });
       const garmentSummary = savedItems.map(item => item.garmentType).join(' + ');
+      // Reuse the same refund identity if the previous response was lost.
+      const key = JSON.stringify(values);
+      if (refundDue && refundAttempt.current?.key !== key) {
+        refundAttempt.current = { key, id: crypto.randomUUID(), refundedAt: new Date().toISOString() };
+      }
       const orderData: Order = {
         id: draftId,
         orderNumber: normalizedOrderNumber,
@@ -535,7 +562,11 @@ export const OrderForm: React.FC<OrderFormProps> = ({
         materialCost: initialOrder?.materialCost ?? null,
         laborCost: initialOrder?.laborCost ?? null,
         totalAmount: Number(totalAmount) || 0,
-        paidAmount: Number(paidAmount) || 0,
+        paidAmount,
+        deliveryPayments: initialOrder?.deliveryPayments,
+        refunds: refundDue ? [...(initialOrder?.refunds ?? []), {
+          id: refundAttempt.current!.id, amount: refundDue, refundedAt: refundAttempt.current!.refundedAt, paidBefore: savedPaid, totalBefore: initialOrder?.totalAmount, totalAfter: totalAmount
+        }] : initialOrder?.refunds,
         balanceAmount,
         paymentStatus,
         status: initialOrder?.status || 'pending',
@@ -550,6 +581,17 @@ export const OrderForm: React.FC<OrderFormProps> = ({
       await onSave(orderData, false);
     } catch (error) {
       const detail = getErrorMessage(error);
+      if (error instanceof Error && ['RefundAlreadyRecorded', 'RefundConflict'].includes(error.name)) {
+        setRefundConflict(error.name === 'RefundAlreadyRecorded'
+          ? local('Refund already recorded. Do not pay again. Refresh to see the updated bill.', 'بازپرداخت قبلاً ثبت شده است. دوباره پول ندهید. صفحه را تازه کنید.', 'پیسې مخکې بېرته ثبت شوې دي. بیا پیسې مه ورکوئ. پاڼه تازه کړئ.')
+          : local('Order changed. Refresh and check refunds before paying.', 'سفارش تغییر کرده است. پیش از پرداخت صفحه را تازه و بازپرداخت‌ها را بررسی کنید.', 'فرمایش بدل شوی. پاڼه تازه کړئ او له ورکړې مخکې بېرته ورکړې وګورئ.'));
+        window.scrollTo(0, 0);
+        return;
+      }
+      if (refundDue) {
+        setSaveError(local('Save not confirmed. Reconnect and retry Save Order without returning money again.', 'ذخیره تأیید نشد. پس از اتصال دوباره ذخیره کنید. پول را دوباره پس ندهید.', 'ثبت تایید نه شو. له نښلېدو وروسته بیا ثبت کړئ. پیسې بیا مه ورکوئ.') + ' ' + detail);
+        return;
+      }
       setSaveError(language === 'fa' ? `سفارش در دیتابیس ذخیره نشد: ${detail}` : language === 'ps' ? `فرمایش په ډیټابیس کې خوندي نه شو: ${detail}` : `Order was not saved: ${detail}`);
     } finally {
       setIsSaving(false);
@@ -559,6 +601,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
   return (
     <div className="max-w-7xl min-w-0 mx-auto pb-20 animate-in fade-in duration-200">
       {draftError && <p role="alert" className="mb-3 rounded-xl bg-amber-100 p-3 text-amber-950">{language === 'en' ? 'Browser storage is unavailable. Keep this page open until the order saves.' : language === 'fa' ? 'ذخیره موقت در مرورگر در دسترس نیست.' : 'په براوزر کې لنډمهاله زېرمه نشته.'}</p>}
+      {refundConflict && <div role="alert" className="sticky top-0 z-40 mb-3 rounded-xl border border-rose-400 bg-rose-50 p-4 font-bold text-rose-900">{refundConflict}</div>}
       {saveError && <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm font-bold text-rose-800"><AlertCircle className="h-5 w-5 shrink-0" /><span>{saveError}</span></div>}
       
       {/* Top Banner & Header */}
@@ -590,7 +633,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
           </button>
           <button
             type="button"
-            disabled={isSaving}
+            disabled={isSaving || !!refundConflict}
             onClick={handleSave}
             className="ui-button ui-button--primary px-6 py-2.5 text-xs font-black text-white bg-accent hover:bg-accent-hover active:scale-98 rounded-xl transition cursor-pointer flex items-center gap-2 shadow-sm disabled:opacity-60"
           >
@@ -726,23 +769,25 @@ export const OrderForm: React.FC<OrderFormProps> = ({
               )}
             </select>
 
+            {garmentSelections.length > 0 && <>
             <div className="garment-cards grid gap-2 sm:grid-cols-2">
               {garmentSelections.map(item => {
                 const config = garmentTypes.find(g => g.nameEn === item.garmentType);
                 const itemName = config ? (language === 'ps' ? config.namePs : language === 'fa' ? config.nameFa : config.nameEn) : item.garmentType;
+                const garmentLabel = itemName + ' · ' + (item.wearer || garmentSelections.indexOf(item)+1);
+                const removeLabel = local('Remove', 'حذف', 'لرې کول') + ' ' + garmentLabel;
                 const isActive = item.id === activeLine.id;
                 return (
                   <div key={item.id} className={`garment-line rounded-xl border p-2.5 transition ${isActive ? 'border-teal-400 bg-teal-50 ring-1 ring-teal-200' : 'border-stone-200 bg-surface'}`}>
                     <div className="flex items-center justify-between gap-2 mb-2">
                       <button type="button" onClick={() => { setActiveLineId(item.id); setEditorOpen(true); }} className="garment-open min-w-0 text-start cursor-pointer">
-                        <span className="block break-words text-xs font-extrabold text-stone-900">{itemName} · {item.wearer || garmentSelections.indexOf(item)+1}</span>
+                        <span className="block break-words text-xs font-extrabold text-stone-900">{garmentLabel}</span>
                         <span className="text-[10px] text-stone-500">{isActive ? (language === 'en' ? 'Editing now' : language === 'fa' ? 'در حال ویرایش' : 'اوس سمول کېږي') : (language === 'en' ? 'Select to edit' : language === 'fa' ? 'برای ویرایش انتخاب کنید' : 'د سمون لپاره وټاکئ')}</span>
                       </button>
-                      {garmentSelections.length > 1 && (
-                        <button type="button" onClick={() => removeGarment(item.id)} aria-label={`${language === 'en' ? 'Remove' : 'حذف'} ${itemName}`} className="rounded-lg p-1 text-stone-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer">
-                          <X className="h-4 w-4" />
-                        </button>
-                      )}
+                      <button type="button" className="garment-remove" disabled={isSaving || !!refundConflict}
+                        onClick={() => removeGarment(item.id, garmentLabel)} title={removeLabel} aria-label={removeLabel}>
+                        <X size={18} strokeWidth={2.5} aria-hidden="true" />
+                      </button>
                     </div>
                     <div className="line-quantity flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold text-stone-600">{t.quantity}</span>
@@ -775,6 +820,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
             <div className="rounded-lg bg-sky-50 px-3 py-2 text-[11px] font-semibold text-sky-900 border border-sky-100">
               {language === 'en' ? 'Tap a garment name to edit measurements and design' : language === 'fa' ? 'برای ویرایش اندازه و دیزاین روی نام لباس بزنید' : 'د اندازو او ډیزاین د سمون لپاره د کالي پر نوم کلیک وکړئ'}
             </div>
+            </>}
           </div>
         </section>
 <div className="order-details">
@@ -1262,7 +1308,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                 <input
                   type="number"
                   aria-label={t.paidAmount}
-                  min="0" step="any" value={paidInput}
+                  min="0" step="any" readOnly={refundDue > 0} value={refundDue ? savedPaid : paidInput}
                   onChange={e => setPaidInput(e.target.value === '' ? '' : e.target.valueAsNumber)}
                   className="w-full px-3.5 py-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-base font-mono font-black text-emerald-900 focus:bg-surface focus:border-emerald-600 outline-hidden"
                 />
@@ -1282,13 +1328,25 @@ export const OrderForm: React.FC<OrderFormProps> = ({
               </span>
             </div>
           </div>
+          {refundConflict && <div className="p-3 font-bold text-rose-800">{refundConflict}</div>}
+          {!refundConflict && refundDue > 0 && garmentSelections.length > 0 && (
+            <div className="mt-3 rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
+              <strong role="alert">{local('Refund due','مبلغ قابل بازپرداخت','بېرته ورکول کېدونکې پیسې')} <bdi>{refundDue} {currencySymbol}</bdi></strong>
+              <p>{t.paidAmount} <bdi>{savedPaid}</bdi> → {local('Net paid after refund','پرداخت خالص پس از بازپرداخت','له بېرته ورکړې وروسته خالصې پیسې')} <bdi>{totalAmount} {currencySymbol}</bdi></p>
+              <label className="flex items-center gap-2 mt-2 font-bold cursor-pointer">
+                <input id="refund-confirm" type="checkbox" className="size-5 shrink-0" checked={returned}
+                  onChange={e => { setReturned(e.target.checked); setSaveError(''); }} />
+                {local('I returned the difference to the customer. Record it on save.', 'تفاوت را به مشتری پس دادم. هنگام ذخیره ثبت شود.', 'توپیر مې پېرودونکي ته بېرته ورکړ. د خوندي کولو پر مهال یې ثبت کړئ.')}
+              </label>
+            </div>
+          )}
         </section>
 </div>
 </div>
 <div className="order-save-bar no-print">
           <button
             type="button"
-            disabled={isSaving}
+            disabled={isSaving || !!refundConflict}
             onClick={handleSave}
             className="ui-button ui-button--primary w-full py-4 px-6 bg-teal-600 hover:bg-teal-700 active:scale-98 text-white font-black rounded-2xl text-base transition flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-60"
           >

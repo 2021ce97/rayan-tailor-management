@@ -689,7 +689,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                       <span className={`inline-block font-mono font-bold text-xs px-2 py-0.5 rounded-full ${
                         isProfitable ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
                       }`}>
-                        {isProfitable ? '+' : ''}{Number(sale.profit).toLocaleString('en-US')} {currencySymbol}
+                        {sale.profit == null || !Number.isFinite(Number(sale.profit)) ? '—' : (isProfitable ? '+' : '') + Number(sale.profit).toLocaleString('en-US') + ' ' + currencySymbol}
                       </span>
                       <span className="text-[10px] text-stone-400 block mt-0.5">
                         {local('Net profit','مفاد خالص','خالصه ګټه')}

@@ -235,3 +235,9 @@ $$;
 revoke all on function public.record_retail_sale(jsonb) from public, anon;
 grant execute on function public.record_retail_sale(jsonb) to authenticated;
 commit;
+
+alter table public.orders add column if not exists refunds jsonb not null default '[]'::jsonb;
+notify pgrst, 'reload schema';
+
+alter table public.orders add column if not exists delivery_payments jsonb not null default '[]'::jsonb;
+notify pgrst, 'reload schema';

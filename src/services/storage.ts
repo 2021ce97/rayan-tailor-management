@@ -309,7 +309,33 @@ export const storageService = {
       // match may resolve a newly generated ID to an existing customer.
       const customer = await this.syncCustomerFromOrder(saved);
       saved = { ...saved, customerId: customer.id };
-      await upsert("orders", saved);
+      const previous = state.orders.find(row => row.id === saved.id);
+      if (saved.refunds?.length || previous?.refunds?.length) {
+        const history = previous?.refunds ?? [];
+        const refunds = saved.refunds ?? [];
+        const attempt = refunds[history.length];
+        const conflict = Object.assign(new Error('Order changed. Check refund history before proceeding.'), {name: 'RefundConflict'});
+        if (!previous || refunds.length < history.length || refunds.length > history.length + 1 ||
+            history.some((r,i) => r.id !== refunds[i].id || r.refundedAt !== refunds[i].refundedAt) ||
+            (attempt && (!attempt.id || Number(previous.paidAmount) !== attempt.paidBefore))) throw conflict;
+
+        const { data, error } = await supabase.from('orders').update(toDatabaseRows('orders', saved))
+          .eq('id', saved.id).eq('paid_amount', previous.paidAmount).eq('total_amount', previous.totalAmount)
+          .eq('refunds', JSON.stringify(previous.refunds ?? [])).select('id');
+        if (error) throw error;
+        if (data?.length !== 1) {
+          // A committed PATCH with a lost response no longer matches the old balance.
+          if (!attempt) throw conflict;
+          const result = await supabase.from('orders').select('*').eq('id', saved.id);
+          if (result.error) throw result.error;
+          const row = result.data?.[0];
+          if (row?.refunds?.[history.length]?.id !== attempt.id) {
+            if (row?.refunds?.[history.length]) conflict.name = 'RefundAlreadyRecorded';
+            throw conflict;
+          }
+          saved = fromDatabaseRow('orders', row);
+        }
+      } else await upsert("orders", saved);
     }
     state.orders = replace(state.orders, saved);
     return saved;
@@ -327,16 +353,22 @@ export const storageService = {
       throw new Error("Invalid payment amount.");
     const paidAmount = (Math.round(order.paidAmount * 100) + cents) / 100;
     const balanceAmount = (remaining - cents) / 100;
-    const deliveredDate = order.deliveredDate || new Date().toISOString();
+    const paidAt = new Date().toISOString();
+    const deliveredDate = order.deliveredDate || paidAt;
+    const history = current.deliveryPayments ?? [];
+    const deliveryPayments = cents > 0
+      ? [...history, { id: crypto.randomUUID(), amount: cents / 100, paidAt }]
+      : history;
     const paymentStatus = balanceAmount === 0 ? 'paid' : paidAmount > 0 ? 'partial' : 'unpaid';
       const { data, error } = await supabase.from('orders').update({
         status: 'delivered', delivered_date: deliveredDate, paid_amount: paidAmount,
+        delivery_payments: deliveryPayments,
         balance_amount: balanceAmount, payment_status: paymentStatus, updated_at: new Date().toISOString(),
       }).eq('id', order.id).eq('paid_amount', order.paidAmount).eq('total_amount', order.totalAmount)
-        .eq('status', order.status).select('id');
+        .eq('status', order.status).eq('delivery_payments', JSON.stringify(history)).select('id');
       if (error) throw error;
       if (data?.length !== 1) throw new Error("Order changed. Refresh and review the balance.");
-    state.orders = replace(state.orders, { ...order, status: 'delivered', deliveredDate, paidAmount, balanceAmount, paymentStatus });
+    state.orders = replace(state.orders, { ...current, status: 'delivered', deliveredDate, deliveryPayments, paidAmount, balanceAmount, paymentStatus });
     if (order.customerId) await this.recalculateCustomerStats(order.customerId);
   },
   async saveOrderPaymentsAsync(values: Order[]) {
@@ -357,13 +389,15 @@ export const storageService = {
         : undefined) ||
       state.customers.find((row) => row.id === order.customerId);
     const now = new Date().toISOString();
+    const previous = state.orders.find(row => row.id === order.id);
+    const firstLineChanged = previous?.items?.length && previous.items[0].id !== order.items?.[0]?.id;
     const saved = {
       ...(existing || {}),
       id: existing?.id || order.customerId || `cust_${Date.now()}`,
       name: order.customerName,
       phone: order.customerPhone || "",
       whatsapp: order.customerWhatsApp || order.customerPhone || "",
-      standardMeasurements: { ...existing?.standardMeasurements, ...Object.fromEntries(
+      standardMeasurements: firstLineChanged ? (existing?.standardMeasurements || {}) : { ...existing?.standardMeasurements, ...Object.fromEntries(
         Object.entries(order.measurements || {}).filter(([, value]) => String(value ?? "").trim() !== ""),
       ) },
       createdAt: existing?.createdAt || now,

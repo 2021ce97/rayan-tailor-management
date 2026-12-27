@@ -289,8 +289,9 @@ export default function App() {
   // Save Order Handler
   const handleSaveOrder = async (savedOrder: Order, shouldPrint: boolean) => {
     try {
-      await storageService.saveOrderAsync(savedOrder);
+      savedOrder = await storageService.saveOrderAsync(savedOrder);
     } catch (error) {
+      if (error instanceof Error && ['RefundConflict','RefundAlreadyRecorded'].includes(error.name)) throw error;
       const detail = getErrorMessage(error);
       setNotification({ type: 'error', message: detail });
       window.setTimeout(() => setNotification(null), 8000);

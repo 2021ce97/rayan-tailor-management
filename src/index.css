@@ -118,7 +118,7 @@
     border-radius: 0.875rem !important;
   }
   .receipt-actions, .receipt-modal-footer { padding: 0.75rem !important; }
-  .print-main-wrapper { min-width: max-content; transform-origin: top center; }
+
 }
 
 /* Each summary uses a related background, value, icon, and divider tone. */
@@ -984,4 +984,63 @@ dialog.garment-editor .bill-history header {position:static;background:white;fle
  .shop-overview .shop-statline > div:last-child:nth-child(odd) {grid-column:1/-1}
  .statement-table-wrap tbody bdi {text-align:start}
  .shop-overview .overview-table :is(td,th) {overflow-wrap:anywhere;white-space:normal}
+}
+
+.garment-line .garment-remove {display:grid;place-items:center;flex:none;width:38px;height:38px;border:1px solid #f2baba;border-radius:.65rem;color:#ad253a;background:#fff2f3;cursor:pointer}
+.garment-line .garment-remove:is(:hover,:focus-visible) {background:#b21f38;color:white}
+
+/* Screen previews can scroll independently of the paper used for PDF and print. */
+@media screen {
+  .receipt-preview, .retail-receipt-container {
+    min-height: 0;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+  }
+  .receipt-preview > :not(.export-sheets) { flex-shrink: 0; max-width: 100%; }
+  .receipt-preview select { max-width: 100%; }
+  .receipt-preview .print-main-wrapper { min-width: 0; }
+  .retail-receipt-container { max-height: calc(100dvh - 2rem); }
+  .retail-receipt-container > .no-print { flex: none; flex-wrap: wrap; }
+  .retail-receipt-container > #printable-retail-slip { min-height: 0; overflow: auto; }
+  #receipt-modal-container .receipt-actions h2 { overflow-wrap: anywhere; }
+}
+@media screen and (max-width: 700px), screen and (max-height: 540px) {
+  .receipt-modal-shell, #retail-receipt-modal { padding: 0 !important; }
+  #receipt-modal-container, .retail-receipt-container {
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  }
+  #receipt-modal-container { height: 100dvh; max-width: 100%; }
+  #receipt-modal-container :is(.receipt-actions,.receipt-modal-footer) {
+    flex: none;
+    padding: .4rem .5rem !important;
+    gap: .35rem;
+  }
+  .receipt-actions > div:first-child { display: grid; grid-template-columns: minmax(0,1fr) auto; gap:.35rem; }
+  .receipt-actions h2 { max-height: 3em; overflow: auto; line-height:1.4; }
+  .receipt-actions > div:first-child > div:last-child { width:auto; }
+  .receipt-actions > div:nth-child(2) { padding-top:.3rem; gap:.25rem; }
+  .receipt-actions > div:nth-child(2) > div { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); width:100%; padding:.12rem; }
+  .receipt-actions button, .receipt-modal-footer button { min-height:38px; padding:.3rem .4rem; justify-content:center; line-height:1.2; overflow-wrap:anywhere; }
+  .receipt-actions svg, .receipt-modal-footer svg { flex:none; }
+  .receipt-modal-footer > div:first-child { width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; }
+  .receipt-modal-footer > div:last-child { display:none; }
+  .receipt-preview { padding:.5rem; gap:.6rem; }
+  .receipt-preview > label { width:100%; display:grid; gap:.25rem; font-weight:600; }
+  .receipt-preview select { width:100%; min-height:42px; padding:.4rem; border:1px solid #8aafc4; border-radius:.6rem; background:white; }
+  .receipt-preview .combined-export { width:100%; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr)); font-size:.8rem; }
+  .receipt-preview .combined-export button { color:#124776; font-weight:700; }
+  .receipt-preview :is(.customer-receipt-sheet,.tailor-slip-sheet) { width:100% !important; padding:.45rem; line-height:1.4; }
+  .receipt-preview .print-main-wrapper :is(td,th,[class*="text-["]) { font-size:12px; line-height:1.35; }
+  .receipt-preview .print-main-wrapper :is(.grid,.flex) > * { min-width:0; overflow-wrap:anywhere; }
+  .receipt-preview .print-main-wrapper .grid > .flex.justify-between { flex-wrap:wrap; gap:.2rem; }
+  .receipt-preview .print-main-wrapper :is(td,th) { white-space:normal; overflow-wrap:anywhere; }
+  .retail-receipt-container > .no-print { padding:.5rem; }
+  .retail-receipt-container button { min-height:40px; min-width:40px; }
+}
+@media screen and (max-height: 540px) {
+  #receipt-modal-container, .retail-receipt-container { overflow-y:auto; }
+  #receipt-modal-container .receipt-preview, .retail-receipt-container > #printable-retail-slip { flex:none; overflow:visible; }
+  .receipt-actions > div:first-child { position:sticky; top:0; }
 }

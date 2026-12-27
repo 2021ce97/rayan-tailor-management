@@ -169,6 +169,8 @@ export interface Order {
   specialInstructions?: string;
   cabinetSlot?: string;
   // Financials
+  deliveryPayments?: Array<{ id: string; amount: number; paidAt: string }>;
+  refunds?: Array<{ id?: string; amount: number; refundedAt: string; paidBefore: number; totalBefore?: number; totalAfter: number }>;
   totalAmount: number;
   paidAmount: number;
   balanceAmount: number;

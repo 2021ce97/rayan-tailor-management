@@ -229,9 +229,20 @@ export async function downloadReceiptPdf(
     return;
   }
 
+  // Rasterize at paper width, independent of the mobile preview's layout.
+  let paper: HTMLDivElement | undefined;
   try {
     onStart?.();
     await waitForQrCode(element);
+    await document.fonts.ready;
+    if (element.closest('.receipt-preview, .retail-receipt-container')) {
+      paper = document.createElement('div');
+      paper.setAttribute('aria-hidden', 'true');
+      paper.style.cssText = 'position:fixed;left:-10000px;top:0;pointer-events:none;width:180mm';
+      element = element.cloneNode(true) as HTMLElement;
+      paper.appendChild(element);
+      document.body.appendChild(paper);
+    }
     const [{ default: jsPDF }, { toPng }] = await Promise.all([
       import('jspdf'),
       import('html-to-image'),
@@ -324,5 +335,7 @@ export async function downloadReceiptPdf(
   } catch (err) {
     console.error('PDF generation error:', err);
     onError?.(err);
+  } finally {
+    paper?.remove();
   }
 }

@@ -4,7 +4,7 @@ import { CalendarDays, Printer } from 'lucide-react';
 import type { Expense, Language, Order, ProductSale, ShopSettings } from '../types';
 import { translations } from '../translations/i18n';
 import { printReceiptElement } from '../services/printService';
-import { shopFinances } from '../lib/finance';
+import { statementFinances } from '../lib/finance';
 
 export function ReportsView({ orders, productSales, expenses = [], shopSettings, language }: {
   orders: Order[];
@@ -23,20 +23,19 @@ export function ReportsView({ orders, productSales, expenses = [], shopSettings,
   const currency = shopSettings.currencySymbol || local(shopSettings.currencyEn, shopSettings.currencyFa, shopSettings.currencyPs) || 'AFN';
   const shopName = local(shopSettings.shopNameEn, shopSettings.shopNameFa, shopSettings.shopNamePs) || shopSettings.shopNameEn || shopSettings.shopNameFa || shopSettings.shopNamePs;
   const money = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' ' + currency;
-  const tailoring = orders.filter(row => inPeriod(row.orderDate || row.createdAt));
-  const retail = productSales.filter(row => inPeriod(row.saleDate));
-  const costs = expenses.filter(row => inPeriod(row.date || row.createdAt));
-  const totals = shopFinances(tailoring, retail, costs);
+  const totals = statementFinances(orders, productSales, expenses, inPeriod);
   const activity = [
-    [local('Tailoring', 'خیاطی', 'خیاطي'), tailoring.length, money(totals.tailorBilled), money(totals.tailorCollected), money(totals.tailorBalance)],
-    [local('Retail', 'فروش محصولات', 'پرچون پلور'), retail.length, money(totals.retailRevenue), money(totals.retailCollected), money(totals.totalShopBalance - totals.tailorBalance)],
-    [local('Total', 'مجموع', 'ټول'), tailoring.length + retail.length, money(totals.totalShopBilled), money(totals.totalShopCollected), money(totals.totalShopBalance)],
+    [local('Tailoring', 'خیاطی', 'خیاطي'), totals.tailoringCount, money(totals.tailorBilled), money(totals.tailorCollected), money(totals.tailorBalance)],
+    [local('Retail', 'فروش محصولات', 'پرچون پلور'), totals.retailCount, money(totals.retailRevenue), money(totals.retailCollected), money(totals.totalShopBalance - totals.tailorBalance)],
+    [local('Total', 'مجموع', 'ټول'), totals.tailoringCount + totals.retailCount, money(totals.totalShopBilled), money(totals.totalShopCollected), money(totals.totalShopBalance)],
   ];
+  const { refunded } = totals;
   const amounts = [
+    ...(refunded ? [[local('Refunds already deducted', 'بازپرداخت‌های کسرشده', 'مخکې کمې شوې بېرته ورکړې'), refunded]] : []),
     [t.totalExpenses, totals.totalShopExpenses],
     [local('Collected less expenses', 'دریافتی پس از مصارف', 'تر لګښتونو وروسته راټولې شوې پیسې'), totals.totalShopNetCash],
   ];
-  const headers = [local('Activity', 'فعالیت', 'فعالیت'), local('Records', 'تعداد', 'شمېر'), t.totalAmount, t.paidAmount, t.balanceRemaining];
+  const headers = [local('Activity', 'فعالیت', 'فعالیت'), local('New bills', 'بل‌های جدید', 'نوي بلونه'), local('Net billed','مبلغ خالص','خالص بل'), local('Net collected','دریافتی خالص','خالصې ترلاسه شوې پیسې'), local('Balance change','تغییر مانده','د پاتې حساب بدلون')];
   return <section className="statement-page">
     <div className="statement-controls no-print">
       <h1><CalendarDays size={22}/>{local('Reports', 'گزارش‌ها', 'راپورونه')}</h1>
@@ -57,7 +56,8 @@ export function ReportsView({ orders, productSales, expenses = [], shopSettings,
         <tbody>{activity.map(([label, ...columns]) => <tr key={label}><th scope="row">{label}</th>{columns.map((value, index) => <td key={index} data-label={headers[index+1]}><bdi>{value}</bdi></td>)}</tr>)}</tbody>
       </table></div>
       <dl className="statement-totals">{amounts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{money(Number(value))}</dd></div>)}</dl>
-      <p className="statement-note">{local('Paid amounts reflect the current balances of orders and sales dated in this range.', 'پرداخت‌ها بر اساس بیلانس فعلی سفارش‌ها و فروش‌های همین دوره است.', 'ورکړې په دې موده کې د فرمایشونو او پلور اوسنۍ تادیې ښيي.')}</p>
+      <p className="statement-note">{local('Advances and undated payments use the bill date. Delivery payments and refunds use their transaction dates. A negative balance change means less is owed.', 'پیش‌پرداخت و پرداخت بدون تاریخ به تاریخ بل و پرداخت هنگام تحویل و بازپرداخت به تاریخ معامله حساب می‌شوند. تغییر منفی یعنی کاهش بدهی.', 'مخکېنۍ او بې نېټې ورکړې د بل په نېټه او د سپارلو پر مهال ورکړې او بېرته ورکړې د راکړې ورکړې په نېټه حسابېږي. منفي بدلون د پور کمښت ښيي.')}</p>
+      {totals.legacy && <p>{local('Older refunds lack original bill totals. Billed and balance changes may be incomplete.', 'مبلغ اصلی بعضی بل‌های قبلی موجود نیست. تغییر مبلغ و مانده ممکن است ناقص باشد.', 'د ځینو پخوانیو بلونو اصلي مبلغ نشته. د بل او پاتې حساب بدلون ښایي نیمګړی وي.')}</p>}
     </div>}
   </section>;
 }

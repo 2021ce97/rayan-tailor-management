@@ -1,3 +1,4 @@
+import { RefundHistory } from './RefundHistory';
 import { flushSync } from 'react-dom';
 import { normalizeDigits } from '../lib/search';
 import React, { useRef, useState, useEffect } from 'react';
@@ -630,6 +631,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
         </div>
       </div>
 
+      <RefundHistory refunds={order.refunds} language={language} currency={currencySymbol} />
       {/* 6. Fabric source and details are always included for the customer. */}
       <div className="border-2 border-stone-950 bg-stone-50 text-[9.5px] font-semibold mb-1.5 overflow-hidden">
         <div className="flex items-center justify-between gap-2 px-1.5 py-1">
@@ -721,7 +723,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                id="close-receipt-btn"
+                id="close-receipt-btn" aria-label={t.close}
                 className="p-1.5 text-stone-300 hover:text-white rounded-lg hover:bg-surface/10 transition ml-1 cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -804,7 +806,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
         {/* ==========================================
             PREVIEW AREA (Scrollable)
            ========================================== */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-surface-muted flex flex-col items-center justify-start gap-6">
+        <div className="receipt-preview flex-1 overflow-y-auto p-4 sm:p-6 bg-surface-muted flex flex-col items-center justify-start gap-6">
           {activeMode==='tailor' && receiptItems.length>1 && <label>{t.tailorWorkSlip} <select value={sheetIndex} onChange={e=>setSheetIndex(Number(e.target.value))}>{receiptItems.map((item,index)=><option key={item.id} value={index}>{index+1}. {item.name} × {item.quantity}</option>)}</select></label>}
           {activeMode==='tailor' && receiptItems.length>1 && <>
             <button type="button" className="rounded-lg bg-teal-700 px-4 py-2 text-white" onClick={()=>handlePrint(allSheetsRef.current)}>{language==='en'?'Print all tailor sheets':language==='fa'?'چاپ همه برگه‌های خیاط':'د خیاط ټولې پاڼې چاپ کړئ'} ({receiptItems.length})</button>
@@ -830,7 +832,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
           <div className="grid grid-cols-1 min-[430px]:grid-cols-2 gap-2 w-full sm:w-auto">
             <button
               type="button"
-              onClick={() => handleDownloadPdf('tailor')}
+              disabled={isGeneratingPdf} onClick={() => handleDownloadPdf('tailor')}
               className="px-3 py-1.5 text-xs font-bold text-ink bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-xl transition cursor-pointer flex items-center gap-1.5"
             >
               <Download className="w-3.5 h-3.5 text-accent" />
@@ -838,7 +840,7 @@ export const ReceiptSlipModal: React.FC<ReceiptSlipModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => handleDownloadPdf('customer')}
+              disabled={isGeneratingPdf} onClick={() => handleDownloadPdf('customer')}
               className="px-3 py-1.5 text-xs font-bold text-ink bg-stone-100 hover:bg-stone-200 border border-stone-300 rounded-xl transition cursor-pointer flex items-center gap-1.5"
             >
               <Download className="w-3.5 h-3.5 text-stone-700" />
