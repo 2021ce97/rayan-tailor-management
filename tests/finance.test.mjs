@@ -47,3 +47,19 @@ test('advance and delivery receipts belong to their own inclusive periods', () =
   assert.equal(report('2026-12-01','2026-12-01').totalShopCollected,750.25);
   assert.equal(report('2027-01-03','2027-01-03').totalShopCollected,1999.75);
 });
+
+import {refundPreview} from '../src/lib/refund.ts';
+test('direct refunds reopen the balance and reduce only collections on the selected date',()=>{
+  const order={orderDate:'2020-01-01',totalAmount:1000,paidAmount:1000,balanceAmount:0};
+  const p=refundPreview(order,200,'2020-02-01');
+  assert.equal(p.valid,true);
+  assert.equal(p.paidAmount,800);
+  assert.equal(p.balanceAmount,200);
+  for(const amount of [0,-1,0.001,1001])assert.equal(refundPreview(order,amount,'2020-02-01').valid,false);
+  for(const date of ['2019-12-31','2020-02-31','2999-01-01'])assert.equal(refundPreview(order,200,date).valid,false);
+  const adjusted={...order,...p,refunds:[{refundedAt:'2020-02-01',amount:200,totalBefore:1000,totalAfter:1000}]};
+  const feb=statementFinances([adjusted],[],[],d=>d.startsWith('2020-02'));
+  assert.deepEqual([feb.totalShopCollected,feb.totalShopBilled,feb.totalShopBalance],[-200,0,200]);
+  order.deliveryPayments=[{paidAt:'2020-02-10',amount:900}];
+  assert.equal(refundPreview(order,200,'2020-02-01').valid,false);
+});

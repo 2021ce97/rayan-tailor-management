@@ -1,3 +1,4 @@
+import { refundPreview } from '../lib/refund';
 import {
   Customer,
   Order,
@@ -342,6 +343,31 @@ export const storageService = {
   },
   async saveOrderAsync(value: Order) {
     return this.saveOrder(value, true);
+  },
+  async refundPayment(order: Order, request: { id:string; amount:number; reason:string; date:string }) {
+    const { valid, paidAmount, balanceAmount } = refundPreview(order, request.amount, request.date);
+    const history = order.refunds ?? [];
+    const reason = request.reason.trim();
+    if (!valid || !reason || reason.length > 250 || !request.id || history.some(r=>r.id===request.id))
+      throw new Error('Invalid refund');
+    const entry = { id: request.id, amount: request.amount, reason, refundedAt: request.date,
+      paidBefore: order.paidAmount, paidAfter: paidAmount, totalBefore: order.totalAmount, totalAfter: order.totalAmount };
+    // Only update financial fields. A concurrent payment or refund invalidates this snapshot.
+    const result = await supabase.from('orders').update({
+      refunds: [...history, entry], paid_amount: paidAmount, balance_amount: balanceAmount,
+      payment_status: paidAmount === 0 ? 'unpaid' : 'partial', updated_at: new Date().toISOString()
+    }).eq('id', order.id).eq('paid_amount', order.paidAmount).eq('total_amount', order.totalAmount)
+      .eq('refunds', JSON.stringify(history)).select('*');
+    if (result.error) throw result.error;
+    let row = result.data?.[0];
+    if (!row) {
+      const check = await supabase.from('orders').select('*').eq('id',order.id);
+      if (check.error) throw check.error;
+      row = check.data?.[0];
+    }
+    if (!row) return false;
+    state.orders = replace(state.orders, fromDatabaseRow('orders',row));
+    return Boolean(row.refunds?.some((r:{id?:string})=>r.id===request.id));
   },
   async deliverOrder(order: Order, payment: number) {
     const current = state.orders.find(row => row.id === order.id);

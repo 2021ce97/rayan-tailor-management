@@ -170,7 +170,7 @@ export interface Order {
   cabinetSlot?: string;
   // Financials
   deliveryPayments?: Array<{ id: string; amount: number; paidAt: string }>;
-  refunds?: Array<{ id?: string; amount: number; refundedAt: string; paidBefore: number; totalBefore?: number; totalAfter: number }>;
+  refunds?: Array<{ id?: string; reason?: string; paidAfter?: number; amount: number; refundedAt: string; paidBefore: number; totalBefore?: number; totalAfter: number }>;
   totalAmount: number;
   paidAmount: number;
   balanceAmount: number;

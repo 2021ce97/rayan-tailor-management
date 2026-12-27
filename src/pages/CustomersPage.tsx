@@ -694,7 +694,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                             <span className="font-bold text-ink">
                               {ord.totalAmount} {currencySymbol}
                             </span>
-                            <RefundHistory refunds={ord.refunds} language={language} currency={currencySymbol} />
+                            <RefundHistory showReason refunds={ord.refunds} language={language} currency={currencySymbol} />
                             {ord.balanceAmount > 0 ? (
                               <span className="text-rose-600 font-bold">
                                 ({t.balanceRemaining}: {ord.balanceAmount} {currencySymbol})
@@ -912,7 +912,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                       <li key={record.id}>
                         <div>
                           <strong>{'orderNumber' in record ? t.orderNumber + ' ' + record.orderNumber : record.productName}</strong>
-                          {'refunds' in record && <RefundHistory refunds={record.refunds} language={language} currency={currencySymbol} />}
+                          {'refunds' in record && <RefundHistory showReason refunds={record.refunds} language={language} currency={currencySymbol} />}
                           <span>{t.totalAmount} <bdi>{record.totalAmount}</bdi> · {t.paidAmount} <bdi>{record.paidAmount ?? record.totalAmount}</bdi> · {t.balanceRemaining} <bdi>{record.balanceAmount ?? 0}</bdi></span>
                         </div>
                         {'orderNumber' in record && <button type="button" onClick={() => onEditOrder(record)}>{t.editOrder}</button>}

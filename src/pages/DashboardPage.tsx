@@ -1,3 +1,5 @@
+import { RefundDialog } from '../components/RefundDialog';
+import { Undo2 } from 'lucide-react';
 import CompactFilters from '../components/CompactFilters';
 import { confirmRemoval } from '../lib/confirmRemoval';
 import React, { useEffect, useState, useMemo, useRef } from 'react';
@@ -100,6 +102,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const local = (en:string, fa:string, ps:string) => language === 'fa' ? fa : language === 'ps' ? ps : en;
   // Search, Filters & Sorting State
+  const [refundOrder, setRefundOrder] = useState<Order | null>(null);
+  const refundLabel = local('Refund', 'بازپرداخت', 'پیسې ستنول');
+  const refundButton = (order: Order) => (
+    <button type="button" className="refund-trigger" disabled={!(order.paidAmount > 0)}
+      aria-label={refundLabel + ' · ' + order.orderNumber}
+      title={order.paidAmount > 0 ? refundLabel : local('No payment to refund','پرداختی ثبت نشده است','ورکړه نشته')}
+      onClick={() => setRefundOrder(order)}>
+      <Undo2 size={16} aria-hidden="true"/>{refundLabel}
+    </button>
+  );
   const [orderSearchTerm, setOrderSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [paymentFilter, setPaymentFilter] = useState<string>('all');
@@ -463,6 +475,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
     : local('Order #, name or phone','شماره، نام یا تلفن','شمېره، نوم یا تلیفون');
   return (
     <div className="orders-page flex flex-col gap-2.5 sm:gap-3 pb-16 animate-in fade-in duration-200 min-w-0">
+      {refundOrder && <RefundDialog order={refundOrder} language={language} currency={currencySymbol}
+        onClose={()=>setRefundOrder(null)} onUpdated={onOrderUpdated}/>}
       <dialog ref={deleteDialog} className="order-delete-dialog" aria-labelledby="delete-order-heading" aria-describedby="delete-order-message"
         onCancel={event => { if (deleting) event.preventDefault(); }} onClose={()=>{if (!deleteDialog.current?.open) setDeleteTarget(null);}}>
         <form onSubmit={confirmDelete}>
@@ -964,6 +978,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 >
                                   <Printer className="w-4 h-4" />
                                 </button>
+                                {refundButton(order)}
                                 <button
                                   type="button"
                                   aria-label={t.edit + " · " + order.orderNumber}
@@ -1077,7 +1092,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           <span>{order.deliveryDate}</span>
                         </div>
 
-                        <div className="flex items-center gap-1.5 ms-auto">
+                        <div className="flex flex-wrap items-center gap-1.5 ms-auto">
                           <button
                             type="button"
                             onClick={() => onViewReceipt(order)}
@@ -1086,6 +1101,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             <Printer className="w-3.5 h-3.5" />
                             <span>{t.receipt}</span>
                           </button>
+                          {refundButton(order)}
                           <button
                             type="button"
                             aria-label={t.edit + " · " + order.orderNumber}
