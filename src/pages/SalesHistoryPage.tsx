@@ -1,3 +1,4 @@
+import CompactFilters from '../components/CompactFilters';
 import { normalizeDigits } from '../lib/search';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { 
@@ -14,7 +15,6 @@ import { searchText, textIncludes } from '../lib/search';
 import { 
   TrendingUp, 
   Plus, 
-  Search, 
   ShoppingBag, 
   DollarSign, 
   Calendar, 
@@ -28,7 +28,6 @@ import {
   Watch, 
   Flame, 
   Layers, 
-  Filter, 
   ArrowUpRight,
   FileText,
   Phone,
@@ -64,6 +63,8 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
 }) => {
   const t = translations[language];
 
+  const local = (en:string,fa:string,ps:string) => language==='fa'?fa:language==='ps'?ps:en;
+  const [payment,setPayment] = useState('all');
   // Search & Filter State
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -102,7 +103,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
   // Date Filtering Helper
   const isDateInFilter = (dateStr: string, filter: 'all' | 'today' | '7days' | 'month') => {
     if (filter === 'all') return true;
-    const saleDate = new Date(dateStr);
+    const saleDate = new Date(dateStr.length===10 ? dateStr+'T00:00:00' : dateStr);
     const now = new Date();
 
     if (filter === 'today') {
@@ -110,8 +111,9 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
     }
     if (filter === '7days') {
       const sevenDaysAgo = new Date();
-      sevenDaysAgo.setDate(now.getDate() - 7);
-      return saleDate >= sevenDaysAgo;
+      sevenDaysAgo.setDate(now.getDate() - 6);
+      sevenDaysAgo.setHours(0,0,0,0);
+      return saleDate >= sevenDaysAgo && saleDate <= now;
     }
     if (filter === 'month') {
       return saleDate.getMonth() === now.getMonth() && saleDate.getFullYear() === now.getFullYear();
@@ -135,9 +137,10 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
       const matchesCat = categoryFilter === 'all' || searchText(s.category) === searchText(categoryFilter);
       const matchesDate = isDateInFilter(s.saleDate, dateFilter);
 
-      return matchesSearch && matchesCat && matchesDate;
+      const due = (s.balanceAmount ?? (s.totalAmount - (s.paidAmount ?? s.totalAmount))) > 0;
+      return matchesSearch && matchesCat && matchesDate && (payment==='all' || (payment==='balance' ? due : !due));
     });
-  }, [sales, searchTerm, categoryFilter, dateFilter]);
+  }, [sales, searchTerm, categoryFilter, dateFilter, payment]);
 
   // Overall & Filtered Financial Analytics
   const analytics = useMemo(() => {
@@ -410,7 +413,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-16 animate-in fade-in duration-200">
+    <div className="sales-history space-y-3 pb-16">
       {pendingSale && !isNewSaleModalOpen && <div role="status" className="ui-panel p-3">{pendingSale.productName} × {pendingSale.quantity} · {pendingSale.totalAmount} {currencySymbol}
         <button type="button" disabled={saving} onClick={()=>submitCheckout(pendingSale)}>{language==='en'?'Retry sale':language==='fa'?'تلاش دوباره':'بیا هڅه'}</button>{saleError && <p>{saleError}</p>}</div>}
       {/* 1. Header & Quick Actions */}
@@ -448,13 +451,42 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
         </div>
       </div>
 
+      <section className="orders-tools compact-tools" aria-label={t.filter}>
+        <CompactFilters language={language} search={searchTerm} onSearch={setSearchTerm}
+          placeholder={local('Product, name or phone','جنس، نام یا تلفن','توکی، نوم یا تلیفون')}
+          count={[categoryFilter,dateFilter,payment].filter(value=>value!=='all').length}
+          reset={()=>{setCategoryFilter('all');setDateFilter('all');setPayment('all')}}>
+          <label>{t.category}
+            <select value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}>
+              <option value="all">{t.all}</option>
+              {[...new Set([...categories.map(c=>c.name),...sales.map(s=>s.category)])].filter(Boolean).map(name=>
+                <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
+          <label>{t.date}
+            <select value={dateFilter} onChange={e=>setDateFilter(e.target.value as typeof dateFilter)}>
+              <option value="all">{t.all}</option>
+              <option value="today">{local('Today','امروز','نن')}</option>
+              <option value="7days">{local('Last 7 days','۷ روز اخیر','تېرې ۷ ورځې')}</option>
+              <option value="month">{local('This month','این ماه','دا میاشت')}</option>
+            </select>
+          </label>
+          <label>{t.paymentStatus}
+            <select value={payment} onChange={e=>setPayment(e.target.value)}>
+              <option value="all">{t.all}</option>
+              <option value="paid">{t.paid}</option>
+              <option value="balance">{t.balanceRemaining}</option>
+            </select>
+          </label>
+        </CompactFilters>
+      </section>
       {/* 2. Top Analytics Metrics Cards */}
-      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="sales-totals grid grid-cols-2 lg:grid-cols-4 gap-2">
         {/* Total Sales Revenue */}
         <div className="ui-summary tone-blue bg-surface p-4 rounded-2xl border border-line shadow-xs flex items-center justify-between">
           <div>
             <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider block">
-              {t.totalSalesRevenue || (language === 'fa' ? 'مجموع عواید فروش' : 'Sales Revenue')}
+              {local('Sales revenue','مجموع عواید فروش','د پلور عواید')}
             </span>
             <span className="text-xl sm:text-2xl font-black text-ink font-mono mt-1 block">
               {analytics.totalRevenue.toLocaleString('en-US')}{' '}
@@ -470,14 +502,14 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
         <div className="ui-summary tone-sage bg-surface p-4 rounded-2xl border border-line shadow-xs flex items-center justify-between">
           <div>
             <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider block">
-              {t.totalSalesProfit || (language === 'fa' ? 'مجموع مفاد خالص' : 'Net Sales Profit')}
+              {local('Net sales profit','مجموع مفاد خالص','د پلور خالصه ګټه')}
             </span>
             <span className="text-xl sm:text-2xl font-black text-emerald-600 font-mono mt-1 block">
               +{analytics.totalProfit.toLocaleString('en-US')}{' '}
               <span className="text-xs font-normal text-emerald-700">{currencySymbol}</span>
             </span>
             <span className="text-[10px] text-emerald-700 font-bold block mt-0.5">
-              {analytics.profitMargin}% {language === 'fa' ? 'حاشیه مفاد' : 'Profit Margin'}
+              {analytics.profitMargin}% {local('Profit margin','حاشیه مفاد','د ګټې سلنه')}
             </span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
@@ -517,112 +549,17 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
         </div>
       </div>
 
-      {/* 3. Filters, Search & Time Presets */}
-      <div className="bg-surface p-4 rounded-2xl border border-line shadow-xs space-y-3.5">
-        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3 justify-between">
-          {/* Search Box */}
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-stone-400 absolute start-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-              placeholder={t.searchSalesPlaceholder || (language === 'fa' ? 'جستجوی فروش (نام جنس، کتگوری، مشتری یا کد)...' : 'Search sales by product, category, customer, or SKU...')}
-              className="w-full ps-10 pe-9 py-2 bg-stone-50 border border-line rounded-xl text-xs font-medium focus:outline-hidden focus:ring-2 focus:ring-emerald-500 focus:bg-surface transition"
-            />
-            {searchTerm && (
-              <button
-                onClick={() => setSearchTerm('')}
-                className="absolute end-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 p-1"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-
-          {/* Time Presets */}
-          <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-xl border border-stone-200 text-xs font-bold shrink-0 overflow-x-auto">
-            <button
-              onClick={() => setDateFilter('all')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap ${
-                dateFilter === 'all' ? 'bg-surface text-ink shadow-xs' : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              {language === 'fa' ? 'همه اوقات' : 'All Time'}
-            </button>
-            <button
-              onClick={() => setDateFilter('today')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap ${
-                dateFilter === 'today' ? 'bg-surface text-ink shadow-xs' : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              {language === 'fa' ? 'امروز' : 'Today'}
-            </button>
-            <button
-              onClick={() => setDateFilter('7days')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap ${
-                dateFilter === '7days' ? 'bg-surface text-ink shadow-xs' : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              {language === 'fa' ? '7 روز اخیر' : 'Last 7 Days'}
-            </button>
-            <button
-              onClick={() => setDateFilter('month')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap ${
-                dateFilter === 'month' ? 'bg-surface text-ink shadow-xs' : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              {language === 'fa' ? 'این ماه' : 'This Month'}
-            </button>
-          </div>
-        </div>
-
-        {/* Category Pills Filter */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <button
-            onClick={() => setCategoryFilter('all')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
-              categoryFilter === 'all'
-                ? 'bg-ink text-white shadow-xs'
-                : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>{t.allCategories || 'All Categories'} ({sales.length})</span>
-          </button>
-
-          {categories.map(cat => {
-            const count = sales.filter(s => searchText(s.category) === searchText(cat.name)).length;
-            return (
-              <button
-                key={cat.id}
-                onClick={() => setCategoryFilter(cat.name)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
-                  searchText(categoryFilter) === searchText(cat.name)
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
-                }`}
-              >
-                {getCategoryIcon(cat.name)}
-                <span>{cat.name}</span>
-                <span className="text-[10px] opacity-75 font-mono">({count})</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {/* 4. Sales History Table */}
       {filteredSales.length === 0 ? (
         <div className="bg-surface rounded-2xl border border-line p-12 text-center shadow-xs">
           <TrendingUp className="w-12 h-12 text-stone-300 mx-auto mb-3" />
           <h3 className="font-extrabold text-stone-800 text-sm">
-            {t.noSalesRecorded || (language === 'fa' ? 'هیچ فروش ثبت نشده است' : 'No sales recorded yet')}
+            {local('No matching sales','فروشی یافت نشد','پلور ونه موندل شو')}
           </h3>
           <p className="text-xs text-stone-500 mt-1 max-w-sm mx-auto">
             {language === 'fa' 
               ? 'هنوز معامله یا فروشی در این فیلتر ثبت نشده است. با دکمه بالا اولین فروش را ثبت نمایید.' 
-              : 'No sales found matching your filter criteria. Click "Make a New Sale" to record a transaction.'}
+              : language==='ps' ? 'د ټاکلو شرطونو سره سم پلور ونه موندل شو.' : 'No sales found matching your filter criteria. Click "Make a New Sale" to record a transaction.'}
           </p>
           <button
             onClick={() => handleOpenNewSaleModal()}
@@ -636,8 +573,8 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
         <div className="ui-panel ui-data-list tone-sage bg-surface rounded-2xl border border-line shadow-xs overflow-hidden">
           {/* Header for large screens */}
           <div className="ui-list-heading hidden lg:grid grid-cols-12 gap-3 px-5 py-3 bg-stone-50 text-[11px] font-bold text-stone-500 uppercase tracking-wider border-b border-stone-200">
-            <div className="col-span-3">{language === 'fa' ? 'جنس و کتگوری' : 'Product & Category'}</div>
-            <div className="col-span-2">{language === 'fa' ? 'تاریخ و زمان' : 'Date & Time'}</div>
+            <div className="col-span-3">{language === 'fa' ? 'جنس و کتگوری' : language==='ps'?'توکی او کټګوري':'Product & Category'}</div>
+            <div className="col-span-2">{language === 'fa' ? 'تاریخ و زمان' : language==='ps'?'نېټه او وخت':'Date & Time'}</div>
             <div className="col-span-2">{t.customer || 'Customer'}</div>
             <div className="col-span-1 text-center">{t.quantity || 'Qty'}</div>
             <div className="col-span-2 text-start">{t.sellingPrice || 'Sell Price'} / {t.totalAmount || 'Total'}</div>
@@ -718,7 +655,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                       </div>
                     ) : (
                       <span className="text-stone-400 italic text-[11px]">
-                        {language === 'fa' ? 'مشتری ناشناس / نقدی' : 'Walk-in Cash Customer'}
+                        {local('Walk-in customer','مشتری نقدی','نغدي پېرودونکی')}
                       </span>
                     )}
                   </div>
@@ -755,7 +692,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                         {isProfitable ? '+' : ''}{Number(sale.profit).toLocaleString('en-US')} {currencySymbol}
                       </span>
                       <span className="text-[10px] text-stone-400 block mt-0.5">
-                        {language === 'fa' ? 'مفاد خالص' : 'Net Profit'}
+                        {local('Net profit','مفاد خالص','خالصه ګټه')}
                       </span>
                     </div>
 

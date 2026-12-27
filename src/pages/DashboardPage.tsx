@@ -1,3 +1,4 @@
+import CompactFilters from '../components/CompactFilters';
 import { confirmRemoval } from '../lib/confirmRemoval';
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { 
@@ -39,9 +40,6 @@ import {
   TrendingUp, 
   BarChart3, 
   ShoppingBag, 
-  ArrowUpDown, 
-  ArrowUp, 
-  ArrowDown, 
   ExternalLink,
   Sparkles,
   Tag,
@@ -100,6 +98,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   // Active Stream Tab: 'orders' | 'retail' | 'all'
   const [activeStream, setActiveStream] = useState<DashboardViewStream>('orders');
 
+  const local = (en:string, fa:string, ps:string) => language === 'fa' ? fa : language === 'ps' ? ps : en;
   // Search, Filters & Sorting State
   const [orderSearchTerm, setOrderSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -208,9 +207,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   // Filtered & Sorted Retail Sales
   const filteredSales = useMemo(() => {
-    if (orderSearchTerm.trim()) return [];
+
     const list = (productSales || []).filter(sale => {
-      const q = searchText(globalSearchTerm);
+      return [globalSearchTerm, orderSearchTerm].every(term => {
+      const q = searchText(term);
       if (!q) return true;
       return (
         textIncludes(sale.productName, q) ||
@@ -221,6 +221,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         textIncludes(sale.saleDate, q) ||
         textIncludes(`sl-${sale.id ?? ''}`.slice(-6), q)
       );
+      });
     });
 
     return list.sort((a, b) => {
@@ -456,8 +457,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }
   };
 
+  const filterCount = Number(statusFilter!=='all') + Number(paymentFilter!=='all') + Number(sortBy!=='newest');
+  const searchLabel = activeStream==='retail'
+    ? local('Product, name or phone','جنس، نام یا تلفن','توکی، نوم یا تلیفون')
+    : local('Order #, name or phone','شماره، نام یا تلفن','شمېره، نوم یا تلیفون');
   return (
-    <div className="flex flex-col gap-2.5 sm:gap-3 pb-16 animate-in fade-in duration-200 min-w-0">
+    <div className="orders-page flex flex-col gap-2.5 sm:gap-3 pb-16 animate-in fade-in duration-200 min-w-0">
       <dialog ref={deleteDialog} className="order-delete-dialog" aria-labelledby="delete-order-heading" aria-describedby="delete-order-message"
         onCancel={event => { if (deleting) event.preventDefault(); }} onClose={()=>{if (!deleteDialog.current?.open) setDeleteTarget(null);}}>
         <form onSubmit={confirmDelete}>
@@ -472,7 +477,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </form>
       </dialog>
       {/* Top Banner / Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-2.5 bg-surface p-4 sm:p-5 rounded-2xl border border-line shadow-xs">
+      <div className="orders-heading flex items-center justify-between gap-2 bg-surface p-4 sm:p-5 rounded-2xl border border-line shadow-xs">
         <div className="flex items-center gap-3">
           <span className="w-1.5 h-7 bg-accent rounded-full inline-block shrink-0" />
           <div>
@@ -611,189 +616,57 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </div>
 
-      </details>{/* Stream Selector Navigation Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-stone-100 p-1.5 rounded-2xl border border-stone-200">
-        <div className="flex items-center gap-1 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
-          <button
-            onClick={() => setActiveStream('orders')}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition flex items-center gap-2 cursor-pointer ${
-              activeStream === 'orders'
-                ? 'bg-ink text-white shadow-xs'
-                : 'text-stone-700 hover:bg-surface hover:text-stone-900'
-            }`}
-          >
-            <Scissors className="w-3.5 h-3.5 text-inherit" />
-            <span>{t.tailorRecords}</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-              activeStream === 'orders' ? 'bg-accent text-white' : 'bg-stone-200'
-            }`}>
-              {filteredOrders.length}
-            </span>
-          </button>
-
-          <button
-            onClick={() => setActiveStream('retail')}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition flex items-center gap-2 cursor-pointer ${
-              activeStream === 'retail'
-                ? 'bg-emerald-700 text-white shadow-xs'
-                : 'text-stone-700 hover:bg-surface hover:text-stone-900'
-            }`}
-          >
-            <ShoppingBag className="w-3.5 h-3.5 text-inherit" />
-            <span>{t.retailRecords}</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-              activeStream === 'retail' ? 'bg-surface text-emerald-900 font-bold' : 'bg-stone-200'
-            }`}>
-              {filteredSales.length}
-            </span>
-          </button>
-
-          <button
-            onClick={() => setActiveStream('all')}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition flex items-center gap-2 cursor-pointer ${
-              activeStream === 'all'
-                ? 'bg-accent text-white shadow-xs'
-                : 'text-stone-700 hover:bg-surface hover:text-stone-900'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5 text-inherit" />
-            <span>{t.allRecords}</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-              activeStream === 'all' ? 'bg-surface text-stone-900 font-bold' : 'bg-stone-200'
-            }`}>
-              {filteredOrders.length + filteredSales.length}
-            </span>
-          </button>
-        </div>
-
-        <div className="text-xs font-bold text-stone-500 px-3 hidden sm:block">
-          {activeStream === 'orders' 
-            ? `${filteredOrders.length} ${t.totalOrders}`
-            : activeStream === 'retail'
-            ? `${filteredSales.length} ${t.totalRetailSales}`
-            : `${filteredOrders.length + filteredSales.length} ${t.allRecords}`}
-        </div>
-      </div>
-
-      {/* Search & Filter Toolbar */}
-      <div className="bg-surface p-3.5 sm:p-4 rounded-2xl border border-line shadow-xs space-y-3">
-        <div className="flex flex-col gap-3">
-          {/* Search tailoring orders by order number or customer name. */}
-          {activeStream !== 'retail' && (
-            <div className="relative w-full">
-              <Search className="w-4 h-4 text-stone-400 absolute start-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                dir="auto"
-                value={orderSearchTerm}
-                onChange={e => setOrderSearchTerm(e.target.value)}
-                placeholder={language === 'fa'
-                  ? 'شماره سفارش، نام مشتری یا تلفن'
-                  : language === 'ps'
-                  ? 'د فرمایش شمېره، د پېرودونکي نوم یا تلیفون'
-                  : 'Order number, customer name or phone'}
-                aria-label={language === 'fa' ? 'شماره سفارش، نام مشتری یا تلفن' : language === 'ps' ? 'د فرمایش شمېره، د پېرودونکي نوم یا تلیفون' : 'Order number, customer name or phone'}
-                className={`w-full min-w-0 py-3 bg-stone-50 border border-stone-200 rounded-xl text-sm font-mono font-bold focus:bg-surface focus:border-accent focus:ring-2 focus:ring-accent/25 outline-hidden transition ${
-                  language === 'en' ? 'pl-10 pr-24' : 'pl-24 pr-10'
-                }`}
-              />
-              {orderSearchTerm && (
-                <button
-                  type="button"
-                  onClick={() => setOrderSearchTerm('')}
-                  title={language === 'fa' ? 'پاک کردن جستجو' : language === 'ps' ? 'پلټنه پاکه کړئ' : 'Clear search'}
-                  className="ui-icon-button absolute end-3 top-1/2 -translate-y-1/2 inline-flex items-center gap-1.5 rounded-lg bg-stone-200 px-2 py-1 text-[10px] font-bold text-stone-600 hover:bg-stone-300 hover:text-stone-900 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">{language === 'fa' ? 'پاک' : language === 'ps' ? 'پاکول' : 'Clear'}</span>
-                </button>
-              )}
-            </div>
+      </details>
+      <section className="orders-tools" aria-label={t.filter}>
+        <div className="orders-views">
+          {([
+            ['orders',local('Orders','سفارش‌ها','فرمایشونه'), filteredOrders.length],
+            ['retail',local('Retail','پرچون','پرچون'), filteredSales.length],
+            ['all',t.all,filteredOrders.length+filteredSales.length],
+          ] as const).map(([id,label,count]) =>
+            <button key={id} type="button" aria-pressed={activeStream===id} onClick={()=>{
+              setActiveStream(id);
+              if(id==='retail'){
+                setStatusFilter('all');
+                setPaymentFilter('all');
+                if(sortBy.startsWith('delivery')) setSortBy('newest');
+              }
+            }}>{label}<span>{count}</span></button>
           )}
-
-          <div className="flex flex-col xl:flex-row xl:items-center gap-3">
-
-          {/* Status Filter for Orders */}
-          {activeStream !== 'retail' && (
-            <div className="flex flex-wrap items-center gap-1 bg-stone-100 p-1 rounded-xl min-w-0">
-              {[
-                { id: 'all', label: t.all, count: metrics.total },
-                { id: 'pending', label: t.statusPending, count: metrics.pending },
-                { id: 'in_progress', label: t.statusInProgress, count: metrics.inProgress },
-                { id: 'ready', label: t.statusReady, count: metrics.ready },
-                { id: 'delivered', label: t.statusDelivered, count: metrics.delivered },
-              ].map(tab => (
-                <button
-                  key={tab.id}
-                  onClick={() => setStatusFilter(tab.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
-                    statusFilter === tab.id
-                      ? 'bg-ink text-white shadow-xs font-black'
-                      : 'text-stone-600 hover:text-ink hover:bg-stone-200'
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                    statusFilter === tab.id ? 'bg-accent text-white font-bold' : 'bg-stone-200 text-stone-600'
-                  }`}>
-                    {tab.count}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Payment Filter */}
-          {activeStream === 'orders' && (
-            <div className="flex flex-col sm:flex-row gap-2 sm:ms-auto">
-              <select
-                value={paymentFilter}
-                onChange={e => setPaymentFilter(e.target.value)}
-                className="min-w-0 sm:min-w-52 px-3 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-semibold text-stone-700 outline-hidden focus:border-accent cursor-pointer"
-              >
-                <option value="all">{t.paymentStatus}: {t.all}</option>
-                <option value="paid">{t.paid}</option>
-                <option value="balance">{t.balanceRemaining} ({t.partial})</option>
+        </div>
+        <CompactFilters language={language} search={orderSearchTerm} placeholder={searchLabel}
+          onSearch={setOrderSearchTerm} count={filterCount}
+          reset={()=>{setStatusFilter('all');setPaymentFilter('all');setSortBy('newest')}}>
+          {activeStream!=='retail' && <>
+            <label>{t.status}
+              <select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
+                {[
+                  ['all',t.all,metrics.total],['pending',t.statusPending,metrics.pending],
+                  ['in_progress',t.statusInProgress,metrics.inProgress],['ready',t.statusReady,metrics.ready],
+                  ['delivered',t.statusDelivered,metrics.delivered],
+                ].map(([id,label,count])=><option key={id} value={id}>{label} ({count})</option>)}
               </select>
-            </div>
-          )}
-
-          {/* Sorting Dropdown */}
-          <div className="flex items-center gap-1 bg-stone-50 border border-stone-200 rounded-xl px-2 py-1.5 shadow-2xs xl:ms-auto">
-            <ArrowUpDown className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-            <select
-              value={sortBy}
-              onChange={e => setSortBy(e.target.value as SortOption)}
-              className="bg-transparent text-xs font-bold text-stone-700 outline-hidden cursor-pointer pe-1"
-              title={t.sortBy}
-            >
-              <option value="newest">📅 {t.sortNewest}</option>
-              <option value="oldest">📅 {t.sortOldest}</option>
-              <option value="delivery_asc">⏰ {t.sortDeliveryNearest}</option>
-              <option value="delivery_desc">⏰ {t.sortDeliveryFurthest}</option>
+            </label>
+            <label>{t.paymentStatus}
+              <select value={paymentFilter} onChange={e=>setPaymentFilter(e.target.value)}>
+                <option value="all">{t.all}</option>
+                <option value="paid">{t.paid}</option>
+                <option value="balance">{t.balanceRemaining}</option>
+              </select>
+            </label>
+          </>}
+          <label>{t.sortBy}
+            <select value={sortBy} onChange={e=>setSortBy(e.target.value as SortOption)}>
+              <option value="newest">{t.sortNewest}</option>
+              <option value="oldest">{t.sortOldest}</option>
+              {activeStream!=='retail' && <>
+                <option value="delivery_asc">{t.sortDeliveryNearest}</option>
+                <option value="delivery_desc">{t.sortDeliveryFurthest}</option>
+              </>}
             </select>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (sortBy === 'newest') setSortBy('oldest');
-                else if (sortBy === 'oldest') setSortBy('newest');
-                else if (sortBy === 'delivery_asc') setSortBy('delivery_desc');
-                else setSortBy('delivery_asc');
-              }}
-              className="p-1 text-stone-500 hover:text-stone-900 hover:bg-stone-200 rounded-md transition cursor-pointer"
-              title="Reverse sort"
-            >
-              {sortBy === 'newest' || sortBy === 'delivery_desc' ? (
-                <ArrowDown className="w-3.5 h-3.5 text-accent-hover" />
-              ) : (
-                <ArrowUp className="w-3.5 h-3.5 text-accent-hover" />
-              )}
-            </button>
-          </div>
-          </div>
-        </div>
-      </div>
+          </label>
+        </CompactFilters>
+      </section>
 
       {/* RETAIL SALES TABLE (When activeStream === 'retail' or 'all') */}
       {(activeStream === 'retail' || activeStream === 'all') && (

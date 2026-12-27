@@ -1,3 +1,4 @@
+import CompactFilters from '../components/CompactFilters';
 import { confirmRemoval } from '../lib/confirmRemoval';
 import React, { useState, useMemo } from 'react';
 import { Fabric, ShopSettings, Language } from '../types';
@@ -36,6 +37,7 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
 }) => {
   const t = translations[language];
 
+  const local = (en:string, fa:string, ps:string) => language==='fa' ? fa : language==='ps' ? ps : en;
   const [searchTerm, setSearchTerm] = useState('');
   const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'out_of_stock'>('all');
   const [editingFabric, setEditingFabric] = useState<Fabric | null>(null);
@@ -161,68 +163,25 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
         </button>
       </div>
 
-      {/* Search and Filters Bar */}
-      <div className="flex flex-col sm:flex-row gap-3 bg-surface p-3.5 rounded-2xl border border-line shadow-xs">
-        {/* Search Bar */}
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-stone-600 absolute start-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={e => setSearchTerm(e.target.value)}
-            placeholder={t.searchFabricPlaceholder}
-            className="w-full ps-10 pe-9 py-2 bg-stone-50 border border-line rounded-xl text-xs font-medium focus:outline-hidden focus:ring-2 focus:ring-accent focus:bg-surface transition"
-          />
-          {searchTerm && (
-            <button
-              onClick={() => setSearchTerm('')}
-              className="absolute end-3 top-1/2 -translate-y-1/2 text-stone-600 hover:text-stone-600 p-1"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        {/* Stock status pills & Configurable Low Stock Threshold */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-            <button
-              onClick={() => setStockFilter('all')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-                stockFilter === 'all'
-                  ? 'bg-ink text-white shadow-xs'
-                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-              }`}
-            >
-              {t.all} ({fabrics.length})
-            </button>
-            <button
-              onClick={() => setStockFilter('in_stock')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-                stockFilter === 'in_stock'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-              }`}
-            >
-              {t.inStock}
-            </button>
-            <button
-              onClick={() => setStockFilter('low_stock')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
-                stockFilter === 'low_stock'
-                  ? 'bg-teal-500 text-white font-black shadow-xs'
-                  : 'bg-teal-50 text-teal-800 hover:bg-teal-100'
-              }`}
-            >
-              <AlertTriangle className="w-3.5 h-3.5" />
-              <span>{t.lowStock} ({lowStockCount})</span>
-            </button>
-          </div>
-
-        </div>
-      </div>
-
-      {/* Fabric Cards Grid */}
+      <section className="orders-tools compact-tools" aria-label={t.filter}>
+        <CompactFilters language={language} search={searchTerm} onSearch={setSearchTerm}
+          placeholder={local('Fabric, code or color','تکه، کد یا رنگ','رخت، کوډ یا رنګ')}
+          count={Number(stockFilter!=='all')}
+          reset={()=>{setStockFilter('all');}}>
+          
+          <label>{local('Stock','موجودی','موجودي')}
+            <select value={stockFilter} onChange={e=>setStockFilter(e.target.value as typeof stockFilter)}>
+              <option value="all">{t.all} ({fabrics.length})</option>
+              <option value="in_stock">{t.inStock}</option>
+              <option value="low_stock">{t.lowStock} ({lowStockCount})</option>
+              <option value="out_of_stock">{t.outOfStock}</option>
+            </select>
+          </label>
+          
+        </CompactFilters>
+      </section>
+      
+{/* Fabric Cards Grid */}
       {filteredFabrics.length === 0 ? (
         <div className="bg-surface rounded-2xl border border-line p-12 text-center">
           <div className="w-14 h-14 rounded-2xl bg-stone-100 flex items-center justify-center mx-auto text-stone-600 mb-3">

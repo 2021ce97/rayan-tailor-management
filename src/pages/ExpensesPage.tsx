@@ -1,3 +1,4 @@
+import CompactFilters from '../components/CompactFilters';
 import { confirmRemoval } from '../lib/confirmRemoval';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Expense, ExpenseCategory, ShopSettings, Language, Order, ProductSale } from '../types';
@@ -64,6 +65,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   const isRtl = language === 'fa' || language === 'ps';
 
   // Filters & Search
+  const local = (en:string, fa:string, ps:string) => language==='fa' ? fa : language==='ps' ? ps : en;
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedPerson, setSelectedPerson] = useState<string>('all');
@@ -374,130 +376,59 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
 
       <dl className="shop-statline">{[[t.totalExpenses,stats.total],[t.thisMonthExpenses,stats.thisMonth],[t.todayExpenses,stats.today],[t.averageExpense,stats.average]].map(([label,value]) =>
         <div key={label}><dt>{label}</dt><dd>{Number(value).toLocaleString('en-US')} {currencySymbol}</dd></div>)}</dl>
-      {/* Filter and Search Bar */}
-      <div className="bg-surface p-4 rounded-2xl border border-stone-200 shadow-sm space-y-3">
-        <div className="expense-filters">
-          {/* Search Input */}
-          <div className="flex-1 relative">
-            <Search className={`w-4 h-4 absolute top-1/2 -translate-y-1/2 text-stone-400 ${isRtl ? 'right-3' : 'left-3'}`} />
-            <input
-              type="text"
-              aria-label={language === 'fa' ? 'جستجوی مصارف' : language === 'ps' ? 'لګښتونه ولټوئ' : 'Search expenses'}
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-              placeholder={language === 'fa' 
-                ? 'جستجوی عنوان مصرف، نام شخص، یا شماره سند...' 
-                : language === 'ps' 
-                ? 'د لګښت عنوان، د کس نوم، یا د سند نمبر وپلټئ...' 
-                : 'Search expense title, spender name, or receipt #...'}
-              className={`w-full text-xs font-medium bg-stone-50 border border-stone-200 rounded-xl py-2.5 outline-none focus:border-teal-400 focus:bg-surface transition-all ${
-                isRtl ? 'pr-9 pl-3' : 'pl-9 pr-3'
-              }`}
-            />
-            {searchTerm && (
-              <button
-                onClick={() => setSearchTerm('')}
-                className={`absolute top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 ${isRtl ? 'left-3' : 'right-3'}`}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-
-          {/* Category Filter */}
-          <div className="w-full md:w-52">
-            <select
-              aria-label={t.expenseCategory}
-              value={selectedCategory}
-              onChange={e => setSelectedCategory(e.target.value)}
-              className="w-full text-xs font-bold bg-stone-50 border border-stone-200 rounded-xl px-3 py-2.5 text-stone-800 outline-none focus:border-teal-400 focus:bg-surface cursor-pointer"
-            >
-              <option value="all">📁 {t.all} ({t.expenseCategory})</option>
-              <option value="materials">{CATEGORY_ICONS.materials} {t.categoryMaterials}</option>
-              <option value="utilities">{CATEGORY_ICONS.utilities} {t.categoryUtilities}</option>
-              <option value="food_hospitality">{CATEGORY_ICONS.food_hospitality} {t.categoryFood}</option>
-              <option value="maintenance">{CATEGORY_ICONS.maintenance} {t.categoryMaintenance}</option>
-              <option value="rent">{CATEGORY_ICONS.rent} {t.categoryRent}</option>
-              <option value="salaries_wages">{CATEGORY_ICONS.salaries_wages} {t.categorySalaries}</option>
-              <option value="transport">{CATEGORY_ICONS.transport} {t.categoryTransport}</option>
-              <option value="marketing">{CATEGORY_ICONS.marketing} {t.categoryMarketing}</option>
-              <option value="other">{CATEGORY_ICONS.other} {t.categoryOther}</option>
+      <section className="orders-tools compact-tools expense-tools" aria-label={t.filter}>
+        <CompactFilters language={language} search={searchTerm} onSearch={setSearchTerm}
+          placeholder={local('Expense or person','مصرف یا نام شخص','لګښت یا نوم')}
+          count={[selectedCategory,selectedPerson,dateFilter].filter(v=>v!=='all').length+Number(sortField!=='date'||sortOrder!=='desc')}
+          reset={()=>{setSelectedCategory('all');setSelectedPerson('all');setDateFilter('all');setCustomStartDate('');setCustomEndDate('');setSortField('date');setSortOrder('desc')}}>
+          <label>{t.category}
+            <select value={selectedCategory} onChange={e=>setSelectedCategory(e.target.value)}>
+              <option value="all">{t.all}</option>
+              <option value="materials">{t.categoryMaterials}</option>
+              <option value="utilities">{t.categoryUtilities}</option>
+              <option value="food_hospitality">{t.categoryFood}</option>
+              <option value="maintenance">{t.categoryMaintenance}</option>
+              <option value="rent">{t.categoryRent}</option>
+              <option value="salaries_wages">{t.categorySalaries}</option>
+              <option value="transport">{t.categoryTransport}</option>
+              <option value="marketing">{t.categoryMarketing}</option>
+              <option value="other">{t.categoryOther}</option>
             </select>
-          </div>
-
-          {/* Date Range Preset */}
-          <div className="w-full md:w-44">
-            <select
-              aria-label={language === 'fa' ? 'محدوده تاریخ' : language === 'ps' ? 'د نېټې موده' : 'Date range'}
-              value={dateFilter}
-              onChange={e => setDateFilter(e.target.value as any)}
-              className="w-full text-xs font-bold bg-stone-50 border border-stone-200 rounded-xl px-3 py-2.5 text-stone-800 outline-none focus:border-teal-400 focus:bg-surface cursor-pointer"
-            >
-              <option value="all">🗓️ {t.all} ({t.expenseDate})</option>
-              <option value="today">⚡ {t.todayExpenses}</option>
-              <option value="this_week">📅 {language === 'fa' ? 'این هفته' : language === 'ps' ? 'دا اونۍ' : 'This Week'}</option>
-              <option value="this_month">📊 {t.thisMonthExpenses}</option>
-              <option value="custom">🔍 {language === 'fa' ? 'تاریخ مشخص' : language === 'ps' ? 'ځانګړې نېټه' : 'Custom Dates'}</option>
+          </label>
+          <label>{local('Spent by','پرداخت‌کننده','لګوونکی')}
+            <select value={selectedPerson} onChange={e=>setSelectedPerson(e.target.value)}>
+              <option value="all">{t.all}</option>
+              {[...new Set(expenses.map(e=>e.spentBy))].filter(Boolean).map(name=><option key={name} value={name}>{name}</option>)}
             </select>
-          </div>
-        </div>
-
-        {/* Custom date range if selected */}
-        {dateFilter === 'custom' && (
-          <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-stone-100">
-            <div className="flex items-center gap-2 text-xs text-stone-600 font-bold">
-              <span>{language === 'fa' ? 'از تاریخ:' : language === 'ps' ? 'له نېټې:' : 'From:'}</span>
-              <input
-                type="date"
-                value={customStartDate}
-                onChange={e => setCustomStartDate(e.target.value)}
-                className="bg-stone-50 border border-stone-200 rounded-lg px-2.5 py-1 text-xs"
-              />
-            </div>
-            <div className="flex items-center gap-2 text-xs text-stone-600 font-bold">
-              <span>{language === 'fa' ? 'تا تاریخ:' : language === 'ps' ? 'تر نېټې:' : 'To:'}</span>
-              <input
-                type="date"
-                value={customEndDate}
-                onChange={e => setCustomEndDate(e.target.value)}
-                className="bg-stone-50 border border-stone-200 rounded-lg px-2.5 py-1 text-xs"
-              />
-            </div>
-            {(customStartDate || customEndDate) && (
-              <button
-                onClick={() => { setCustomStartDate(''); setCustomEndDate(''); }}
-                className="text-[11px] text-rose-600 hover:underline font-bold"
-              >
-                {language === 'fa' ? 'پاک‌کردن تاریخ' : language === 'ps' ? 'نېټې پاکول' : 'Clear dates'}
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Active Filter Chips & Reset */}
-        {(searchTerm || selectedCategory !== 'all' || selectedPerson !== 'all' || dateFilter !== 'all') && (
-          <div className="flex items-center justify-between pt-2 border-t border-stone-100 text-xs">
-            <span className="text-stone-500 font-medium">
-              {filteredExpenses.length} {language === 'fa' ? 'نتیجه پیدا شد' : language === 'ps' ? 'پایلې وموندل شوې' : 'results found'}
-            </span>
-            <button
-              onClick={() => {
-                setSearchTerm('');
-                setSelectedCategory('all');
-                setSelectedPerson('all');
-                setDateFilter('all');
-                setCustomStartDate('');
-                setCustomEndDate('');
-              }}
-              className="text-teal-700 hover:text-teal-800 font-bold hover:underline"
-            >
-              {language === 'fa' ? 'پاک‌سازی تمام فیلترها' : language === 'ps' ? 'ټول فلټرونه پاکول' : 'Reset all filters'}
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Main Expenses List: Mobile Cards + Desktop Table */}
+          </label>
+          <label>{t.date}
+            <select value={dateFilter} onChange={e=>setDateFilter(e.target.value as typeof dateFilter)}>
+              <option value="all">{t.all}</option>
+              <option value="today">{t.todayExpenses}</option>
+              <option value="this_week">{language === 'fa' ? 'این هفته' : language === 'ps' ? 'دا اونۍ' : 'This Week'}</option>
+              <option value="this_month">{t.thisMonthExpenses}</option>
+              <option value="custom">{language === 'fa' ? 'تاریخ مشخص' : language === 'ps' ? 'ځانګړې نېټه' : 'Custom Dates'}</option>
+            </select>
+          </label>
+          <label>{t.sortBy}
+            <select value={sortField+'-'+sortOrder} onChange={e=>{
+              setSortField(e.target.value.startsWith('date')?'date':'amount');
+              setSortOrder(e.target.value.endsWith('asc')?'asc':'desc');
+            }}>
+              <option value="date-desc">{t.sortNewest}</option>
+              <option value="date-asc">{t.sortOldest}</option>
+              <option value="amount-desc">{local('Highest amount','بیشترین مبلغ','لوړه اندازه')}</option>
+              <option value="amount-asc">{local('Lowest amount','کمترین مبلغ','ټیټه اندازه')}</option>
+            </select>
+          </label>
+          {dateFilter==='custom' && <>
+            <label>{local('From','از تاریخ','له نېټې')}<input type="date" value={customStartDate} max={customEndDate || undefined} onChange={e=>setCustomStartDate(e.target.value)}/></label>
+            <label>{local('To','تا تاریخ','تر نېټې')}<input type="date" value={customEndDate} min={customStartDate || undefined} onChange={e=>setCustomEndDate(e.target.value)}/></label>
+          </>}
+        </CompactFilters>
+      </section>
+      
+{/* Main Expenses List: Mobile Cards + Desktop Table */}
       <div className="ui-panel ui-data-list strong-list tone-clay bg-surface rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
         {filteredExpenses.length === 0 ? (
           <div className="py-16 text-center px-4">
@@ -672,7 +603,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                         {Number(exp.amount).toLocaleString('en-US')} <span className="text-[10px] font-bold text-stone-500">{currencySymbol}</span>
                       </div>
                       <span className="text-[10px] text-stone-500 capitalize">
-                        {exp.paymentMethod || 'cash'}
+                        {{cash:local('Cash','نقد','نغدې'),bank_transfer:local('Bank','بانک','بانک'),hawala:local('Hawala','حواله','حواله'),other:local('Other','سایر','نور')}[exp.paymentMethod || 'cash']}
                       </span>
                     </div>
                   </div>

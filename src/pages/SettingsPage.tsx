@@ -1048,7 +1048,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
           {/* Current Measurement Fields List */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
             {filteredMeasurementFields.map((f, fieldIndex) => {
-              const label = language === 'ps' ? f.labelPs : language === 'fa' ? f.labelFa : f.labelEn;
+              const label = (language === 'ps' ? f.labelPs : language === 'fa' ? f.labelFa : f.labelEn) || f.labelEn || f.labelFa || f.labelPs;
               const isEditing = editingFieldId === f.id;
               const garmentName = getGarmentName(f.garmentCategory || 'all');
 
@@ -1310,10 +1310,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
           <div className="design-category-grid">
             {filteredDesignCategories.map((category, categoryIndex) => {
               const catTitle = language === 'ps' 
-                ? category.titlePs 
-                : language === 'fa' 
-                ? category.titleFa 
-                : category.titleEn;
+                ? category.titlePs || category.titleFa || category.titleEn : language === 'fa' ? category.titleFa || category.titlePs || category.titleEn : category.titleEn || category.titleFa || category.titlePs;
 
               const isEditingThisCategory = editingCategoryId === category.id;
               const garmentName = getGarmentName(category.garmentCategory || 'all');

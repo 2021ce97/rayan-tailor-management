@@ -1,9 +1,10 @@
+import { PeriodFilters, usePeriod } from '../components/PeriodFilters';
 import { shopFinances } from '../lib/finance';
 import { useState } from 'react';
 import type { Expense, Language, Order, ProductSale } from '../types';
 import { translations } from '../translations/i18n';
 
-export default function Overview({ orders, sales, expenses, language, currency }: {
+export default function Overview({ orders:allOrders, sales:allSales, expenses:allExpenses, language, currency }: {
   orders: Order[]; sales: ProductSale[]; expenses: Expense[]; language: Language; currency: string;
 }) {
   const t = translations[language];
@@ -11,6 +12,10 @@ export default function Overview({ orders, sales, expenses, language, currency }
   const [view,setView] = useState('orders');
   const [page,setPage] = useState(0);
   const [search,setSearch] = useState('');
+  const period = usePeriod(true,()=>setPage(0));
+  const orders = allOrders.filter(row=>period.includes(row.orderDate || row.createdAt));
+  const sales = allSales.filter(row=>period.includes(row.saleDate));
+  const expenses = allExpenses.filter(row=>period.includes(row.date || row.createdAt));
   const money = (value:number) => value.toLocaleString(language === 'en' ? 'en' : language === 'fa' ? 'fa-AF-u-nu-latn' : 'ps-AF-u-nu-latn') + ' ' + currency;
   const f = shopFinances(orders,sales,expenses);
   const pending = orders.filter(o=>o.status==='pending');
@@ -40,6 +45,8 @@ export default function Overview({ orders, sales, expenses, language, currency }
   const current = Math.min(page,last);
   return <section className="shop-overview">
     <h1>{local('Overview','خلاصه','لنډیز')}</h1>
+    <PeriodFilters language={language} period={period}/>
+    {period.valid && <>
     <dl className="shop-statline">{metrics.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     {f.estimatedOrders > 0 && <small>{local('Orders without recorded costs use a 30% cost estimate.','مفاد با تخمین 30٪ هزینهٔ خیاطی محاسبه شده است.','ګټه د خیاطۍ د 30٪ اټکلي لګښت له مخې حساب شوې ده.')}</small>}
     <div className="overview-charts">
@@ -53,5 +60,6 @@ export default function Overview({ orders, sales, expenses, language, currency }
     <div className="overview-table-wrap"><table className={'ui-table strong-table overview-table ' + activeTab[2]} aria-label={activeTab[1]}><thead><tr>{[local('Date','تاریخ','نېټه'),local('Record','سند','ریکارډ'),t.totalAmount].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
     <tbody>{rows.slice(current*10,current*10+10).map(row=><tr key={row.id}><td>{row.date?.slice(0,10)}</td><td><strong>{row.name}</strong>{row.reference && <small>{row.reference}</small>}</td><td>{money(row.amount)}</td></tr>)}{!rows.length && <tr><td colSpan={3}>{t.noDataFound}</td></tr>}</tbody></table></div>
     {last>0 && <footer><button disabled={!current} onClick={()=>setPage(current-1)}>{local('Previous','قبلی','مخکینی')}</button> {current+1} / {last+1} <button disabled={current===last} onClick={()=>setPage(current+1)}>{local('Next','بعدی','بل')}</button></footer>}
+    </>}
   </section>;
 }

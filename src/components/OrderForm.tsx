@@ -726,7 +726,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
               )}
             </select>
 
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="garment-cards grid gap-2 sm:grid-cols-2">
               {garmentSelections.map(item => {
                 const config = garmentTypes.find(g => g.nameEn === item.garmentType);
                 const itemName = config ? (language === 'ps' ? config.namePs : language === 'fa' ? config.nameFa : config.nameEn) : item.garmentType;
@@ -735,7 +735,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                   <div key={item.id} className={`garment-line rounded-xl border p-2.5 transition ${isActive ? 'border-teal-400 bg-teal-50 ring-1 ring-teal-200' : 'border-stone-200 bg-surface'}`}>
                     <div className="flex items-center justify-between gap-2 mb-2">
                       <button type="button" onClick={() => { setActiveLineId(item.id); setEditorOpen(true); }} className="garment-open min-w-0 text-start cursor-pointer">
-                        <span className="block truncate text-xs font-extrabold text-stone-900">{itemName} · {item.wearer || garmentSelections.indexOf(item)+1}</span>
+                        <span className="block break-words text-xs font-extrabold text-stone-900">{itemName} · {item.wearer || garmentSelections.indexOf(item)+1}</span>
                         <span className="text-[10px] text-stone-500">{isActive ? (language === 'en' ? 'Editing now' : language === 'fa' ? 'در حال ویرایش' : 'اوس سمول کېږي') : (language === 'en' ? 'Select to edit' : language === 'fa' ? 'برای ویرایش انتخاب کنید' : 'د سمون لپاره وټاکئ')}</span>
                       </button>
                       {garmentSelections.length > 1 && (
@@ -744,7 +744,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                         </button>
                       )}
                     </div>
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="line-quantity flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold text-stone-600">{t.quantity}</span>
                       <div className="garment-stepper">
                         <button type="button" disabled={item.quantity <= 1} onClick={() => updateGarmentQuantity(item.id, item.quantity - 1)}
@@ -843,7 +843,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                 {/* 2. Dropdown Selector */}
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1.5">
-                    {language === 'fa' ? 'انتخاب رخت از منوی کشویی (Dropdown):' : 'Select Fabric from Dropdown:'}
+                    {language === 'fa' ? 'انتخاب رخت:' : language === 'ps' ? 'رخت وټاکئ' : 'Select Fabric from Dropdown:'}
                   </label>
                   <select
                     value={selectedFabricId}
@@ -955,13 +955,13 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                 <span>
                   {language === 'fa' 
                     ? 'رخت توسط خود مشتری آورده شده است (تکه شخصی مشتری)' 
-                    : 'Customer Provided Their Own Fabric'}
+                    : language === 'ps' ? 'پېرودونکي خپل رخت راوړی' : 'Customer Provided Their Own Fabric'}
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-stone-700 mb-1">
-                    {language === 'fa' ? 'مشخصات / نوعیت یا رنگ رخت مشتری:' : 'Customer Fabric Details & Color:'}
+                    {language === 'fa' ? 'مشخصات / نوعیت یا رنگ رخت مشتری:' : language === 'ps' ? 'د رخت ډول او رنګ' : 'Customer Fabric Details & Color:'}
                   </label>
                   <input
                     type="text"
@@ -1196,21 +1196,21 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                   onClick={() => setQuickDeliveryDays(3)}
                   className="px-2.5 py-1 bg-stone-100 hover:bg-stone-200 rounded-lg text-[11px] font-bold text-stone-700 cursor-pointer"
                 >
-                  +3 {language === 'fa' ? 'روز' : 'Days'}
+                  <bdi dir="ltr">+3</bdi> {local('Days', 'روز', 'ورځې')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setQuickDeliveryDays(5)}
                   className="px-2.5 py-1 bg-stone-100 hover:bg-stone-200 rounded-lg text-[11px] font-bold text-stone-700 cursor-pointer"
                 >
-                  +5 {language === 'fa' ? 'روز' : 'Days'}
+                  <bdi dir="ltr">+5</bdi> {local('Days', 'روز', 'ورځې')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setQuickDeliveryDays(7)}
                   className="px-2.5 py-1 bg-stone-100 hover:bg-stone-200 rounded-lg text-[11px] font-bold text-stone-700 cursor-pointer"
                 >
-                  +7 {language === 'fa' ? 'روز' : 'Days'}
+                  <bdi dir="ltr">+7</bdi> {local('Days', 'روز', 'ورځې')}
                 </button>
               </div>
             </div>

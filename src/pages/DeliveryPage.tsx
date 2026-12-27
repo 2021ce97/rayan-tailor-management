@@ -1,3 +1,4 @@
+import CompactFilters from '../components/CompactFilters';
 import { normalizeDigits } from '../lib/search';
 import { useState } from 'react';
 import { PackageCheck } from 'lucide-react';
@@ -17,8 +18,17 @@ export default function DeliveryPage({orders, language, currency, onUpdated}: {
   const [amount,setAmount] = useState('');
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState('');
+  const [status,setStatus] = useState('all');
+  const [payment,setPayment] = useState('all');
+  const [sort,setSort] = useState('priority');
+  const clearSelection = () => {setPage(1);setId('');setAmount('');setMessage('')};
   const order = orders.find(row => row.id === id);
-  const matches = orders.filter(row => [row.orderNumber,row.customerName,row.customerPhone].some(value => textIncludes(value || '',query))).sort((first, second) => {
+  const matches = orders.filter(row =>
+    (status==='all' || row.status===status) &&
+    (payment==='all' || (payment==='balance' ? row.balanceAmount>0 : row.balanceAmount===0)) &&
+    [row.orderNumber,row.customerName,row.customerPhone].some(value => textIncludes(value || '',query))).sort((first, second) => {
+    if(sort==='newest') return (second.orderDate || '').localeCompare(first.orderDate || '');
+    if(sort==='delivery') return (first.deliveryDate || '9999').localeCompare(second.deliveryDate || '9999');
     const priority = { ready: 0, in_progress: 1, pending: 2, delivered: 3 };
     return priority[first.status] - priority[second.status] || (second.orderDate || '').localeCompare(first.orderDate || '');
   });
@@ -31,8 +41,34 @@ export default function DeliveryPage({orders, language, currency, onUpdated}: {
   const title = local('Customer delivery','تحویل به مشتری','پېرودونکي ته سپارل');
   return <section className="rayan-delivery">
     <h1><PackageCheck/>{title}</h1>
-    <label>{t.search}<input type="search" value={query} placeholder={t.searchCustomersPlaceholder} disabled={busy}
-      onChange={event => {setQuery(event.target.value); setPage(1); setId(''); setAmount(''); setMessage('');}}/></label>
+    <section className="orders-tools compact-tools" aria-label={t.filter}>
+      <CompactFilters language={language} search={query} disabled={busy}
+        placeholder={local('Order #, name or phone','شماره، نام یا تلفن','شمېره، نوم یا تلیفون')}
+        onSearch={value=>{setQuery(value);clearSelection()}}
+        count={Number(status!=='all')+Number(payment!=='all')+Number(sort!=='priority')}
+        reset={()=>{setStatus('all');setPayment('all');setSort('priority');clearSelection()}}>
+        <label>{t.status}
+          <select value={status} onChange={e=>{setStatus(e.target.value);clearSelection()}}>
+            <option value="all">{t.all}</option>
+            {Object.entries(statusLabel).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        <label>{t.paymentStatus}
+          <select value={payment} onChange={e=>{setPayment(e.target.value);clearSelection()}}>
+            <option value="all">{t.all}</option>
+            <option value="paid">{t.paid}</option>
+            <option value="balance">{t.balanceRemaining}</option>
+          </select>
+        </label>
+        <label>{t.sortBy}
+          <select value={sort} onChange={e=>{setSort(e.target.value);clearSelection()}}>
+            <option value="priority">{local('Ready first','آماده‌ها در ابتدا','لومړی چمتو فرمایشونه')}</option>
+            <option value="delivery">{t.sortDeliveryNearest}</option>
+            <option value="newest">{t.sortNewest}</option>
+          </select>
+        </label>
+      </CompactFilters>
+    </section>
     {!order && <>
       <ul className="delivery-orders">
         {matches.slice((currentPage - 1) * 12, currentPage * 12).map(row => <li key={row.id}>

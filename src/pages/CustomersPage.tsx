@@ -1,3 +1,4 @@
+import CompactFilters from '../components/CompactFilters';
 import { ArrowLeft } from 'lucide-react';
 import { confirmRemoval } from '../lib/confirmRemoval';
 import { normalizeDigits } from '../lib/search';
@@ -105,6 +106,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   const t = translations[language];
 
   // State
+  const local = (en:string, fa:string, ps:string) => language==='fa' ? fa : language==='ps' ? ps : en;
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCustomer, setActiveCustomer] = useState<Customer | null>(
     selectedCustomerId ? (customers || []).find(c => c.id === selectedCustomerId) || null : null
@@ -114,6 +116,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   const [isEditingModalOpen, setIsEditingModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [historyTab, setHistoryTab] = useState<'all' | 'orders' | 'products'>('all');
+  const [balanceFilter,setBalanceFilter] = useState('all');
   const [customerTypeFilter, setCustomerTypeFilter] = useState<'all' | 'tailoring' | 'products'>('tailoring');
   const [selectedMeasurementGarment, setSelectedMeasurementGarment] = useState('');
 
@@ -171,6 +174,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   const filteredCustomers = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     const matchesCustomerType = (cust: Customer) => {
+      if (balanceFilter !== 'all' && (accountBalance(cust)>0) !== (balanceFilter==='balance')) return false;
       if (customerTypeFilter === 'all') return true;
       const hasTailoringOrders = orders.some(order => order.customerId === cust.id || Boolean(cust.phone && order.customerPhone === cust.phone));
       const hasProductSales = productSales.some(sale => saleBelongs(sale,cust));
@@ -194,7 +198,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
 
       return (matchName || matchPhone || matchOrder || matchNotes) && matchesType;
     });
-  }, [allCustomers, orders, productSales, searchTerm, customerTypeFilter]);
+  }, [allCustomers, orders, productSales, searchTerm, customerTypeFilter, balanceFilter]);
 
   // Customer orders
   const activeCustomerOrders = useMemo(() => {
@@ -387,58 +391,38 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* LEFT COLUMN: Customer Search & List (5 Cols) */}
         <div className={activeCustomer ? "hidden" : "lg:col-span-12 space-y-4"}>
-          {/* Search Box */}
-          <div className="bg-surface p-4 rounded-2xl border border-line shadow-xs">
-            <div className="relative">
-              <Search className="w-4 h-4 text-stone-400 absolute left-3 top-3" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
-                placeholder={t.searchCustomersPlaceholder}
-                className="w-full pl-9 pr-4 py-2 bg-surface-muted border border-line rounded-xl text-xs focus:bg-surface focus:border-accent outline-hidden font-medium"
-              />
-              {searchTerm && (
-                <button
-                  onClick={() => setSearchTerm('')}
-                  className="absolute right-3 top-2.5 text-stone-400 hover:text-stone-600"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-            <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-xl mt-3 text-[11px] font-bold">
-
-              <button
-                type="button"
-                aria-pressed={customerTypeFilter === 'tailoring'}
-                onClick={() => { setCustomerTypeFilter('tailoring'); setActiveCustomer(null); }}
-                className={`flex-1 px-2.5 py-1.5 rounded-lg cursor-pointer flex items-center justify-center gap-1 ${customerTypeFilter === 'tailoring' ? 'bg-surface text-ink shadow-xs' : 'text-stone-600'}`}
-              >
-                <Scissors className="w-3 h-3 text-accent" />
-                <span>{language === 'fa' ? 'خیاطی' : language === 'ps' ? 'خیاطي' : 'Tailoring'}</span>
+          <section className="orders-tools" aria-label={t.filter}>
+            <div className="orders-views">
+              <button type="button" aria-pressed={customerTypeFilter==='tailoring'} onClick={()=>setCustomerTypeFilter('tailoring')}>
+                <Scissors size={15}/>{local('Tailoring','خیاطی','خیاطي')}
               </button>
-              <button
-                type="button"
-                aria-pressed={customerTypeFilter === 'products'}
-                onClick={() => { setCustomerTypeFilter('products'); setActiveCustomer(null); }}
-                className={`flex-1 px-2.5 py-1.5 rounded-lg cursor-pointer flex items-center justify-center gap-1 ${customerTypeFilter === 'products' ? 'bg-surface text-ink shadow-xs' : 'text-stone-600'}`}
-              >
-                <ShoppingBag className="w-3 h-3 text-emerald-600" />
-                <span>{language==='en'?'Retail':language==='fa'?'فروشگاه':'پرچون'}</span>
+              <button type="button" aria-pressed={customerTypeFilter==='products'} onClick={()=>setCustomerTypeFilter('products')}>
+                <ShoppingBag size={15}/>{local('Retail','پرچون','پرچون')}
               </button>
             </div>
-          </div>
+            <CompactFilters language={language} search={searchTerm} onSearch={setSearchTerm}
+              placeholder={local('Name or phone','نام یا تلفن','نوم یا تلیفون')}
+              count={Number(balanceFilter!=='all')} reset={()=>setBalanceFilter('all')}>
+              <label>{t.paymentStatus}
+                <select value={balanceFilter} onChange={e=>setBalanceFilter(e.target.value)}>
+                  <option value="all">{t.all}</option>
+                  <option value="balance">{t.balanceRemaining}</option>
+                  <option value="clear">{local('No balance','بدون باقی‌مانده','پاتې حساب نشته')}</option>
+                </select>
+              </label>
+            </CompactFilters>
+          </section>
 
-          <div className="directory-table">
+          
+          <div className="directory-table account-list">
             <table className="ui-table tone-sage strong-table">
-              <thead><tr><th scope="col">{t.customer}</th><th scope="col">{t.contactNumber}</th><th scope="col">{t.balanceRemaining}</th><th scope="col">{t.actions}</th></tr></thead>
+              <thead><tr><th scope="col">{t.customer}</th><th scope="col">{t.contactNumber}</th><th scope="col">{local('Balance','باقی‌مانده','پاتې')}</th><th scope="col">{t.actions}</th></tr></thead>
               <tbody>{[...filteredCustomers].sort((a,b)=>accountBalance(b)-accountBalance(a)||a.name.localeCompare(b.name)).map(customer => <tr key={customer.id} data-selected={activeCustomer?.id === customer.id}>
                 <th scope="row"><button type="button" aria-pressed={activeCustomer?.id === customer.id} onClick={() => {
                   setActiveCustomer(customer);
                   const latest = orders.find(order => order.customerId === customer.id || Boolean(customer.phone && order.customerPhone === customer.phone));
                   setSelectedMeasurementGarment(latest?.garmentType || customer.preferredGarmentType || '');
-                }}>{customer.name}</button></th>
+                }}>{customer.name}<bdi className="account-phone" dir="ltr">{normalizeDigits(customer.phone)}</bdi></button></th>
                 <td><bdi>{normalizeDigits(customer.phone) || '—'}</bdi></td>
                 <td>{accountBalance(customer).toLocaleString()} {currencySymbol}</td><td><button type="button" className="directory-new" aria-label={t.edit + " · " + customer.name} title={t.edit}
                   onClick={() => { setActiveCustomer(customer); handleOpenEditModal(customer); }}><Edit3 size={16}/></button></td>
