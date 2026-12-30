@@ -1,5 +1,5 @@
-import {DailyBackup} from './components/DailyBackup';
-import StockAlerts from './components/StockAlerts';
+import {DailyBackup} from './components/backup/DailyBackup';
+import StockAlerts from './components/shared/StockAlerts';
 import type {StockFilter} from './lib/stock';
 import { confirmRemoval } from './lib/confirmRemoval';
 import { listOrderDrafts, removeOrderDraft, type OrderDraft } from './lib/orderDrafts';
@@ -18,8 +18,8 @@ import {
   Expense
 } from './types';
 import { storageService } from './services/storage';
-import { Navbar } from './components/Navbar';
-import { ShopHome, MainNavTab, SettingsSubTab } from './components/ShopHome';
+import { Navbar } from './components/navigation/Navbar';
+import { ShopHome, MainNavTab, SettingsSubTab } from './components/navigation/ShopHome';
 import { LoginView } from './pages/LoginPage';
 import { supabase } from './lib/supabase';
 import { getErrorMessage } from './lib/errors';
@@ -27,14 +27,14 @@ import { getErrorMessage } from './lib/errors';
 const Overview = lazy(() => import("./pages/OverviewPage"));
 const Delivery = lazy(() => import("./pages/DeliveryPage"));
 const Dashboard = lazy(() => import('./pages/DashboardPage').then(module => ({ default: module.Dashboard })));
-const OrderForm = lazy(() => import('./components/OrderForm').then(module => ({ default: module.OrderForm })));
+const OrderForm = lazy(() => import('./components/orders/OrderForm').then(module => ({ default: module.OrderForm })));
 const CustomersView = lazy(() => import('./pages/CustomersPage').then(module => ({ default: module.CustomersView })));
 const FabricsView = lazy(() => import('./pages/FabricsPage').then(module => ({ default: module.FabricsView })));
 const ProductsView = lazy(() => import('./pages/ProductsPage').then(module => ({ default: module.ProductsView })));
 const SalesHistoryView = lazy(() => import('./pages/SalesHistoryPage').then(module => ({ default: module.SalesHistoryView })));
 const ExpensesView = lazy(() => import('./pages/ExpensesPage').then(module => ({ default: module.ExpensesView })));
 const DesignSettingsView = lazy(() => import('./pages/SettingsPage').then(module => ({ default: module.DesignSettingsView })));
-const ReceiptSlipModal = lazy(() => import('./components/ReceiptSlipModal').then(module => ({ default: module.ReceiptSlipModal })));
+const ReceiptSlipModal = lazy(() => import('./components/receipts/ReceiptSlipModal').then(module => ({ default: module.ReceiptSlipModal })));
 const ReportsView = lazy(() => import('./pages/ReportsPage').then(module => ({ default: module.ReportsView })));
 
 export default function App() {

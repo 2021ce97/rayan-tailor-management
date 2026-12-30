@@ -1,4 +1,4 @@
-import CompactFilters from '../components/CompactFilters';
+import CompactFilters from '../components/shared/CompactFilters';
 import { normalizeDigits } from '../lib/search';
 import { useState } from 'react';
 import { PackageCheck } from 'lucide-react';

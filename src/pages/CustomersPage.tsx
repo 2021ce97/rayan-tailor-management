@@ -1,5 +1,5 @@
-import Account from '../components/Account';
-import CompactFilters from '../components/CompactFilters';
+import Account from '../components/accounts/Account';
+import CompactFilters from '../components/shared/CompactFilters';
 import { confirmRemoval } from '../lib/confirmRemoval';
 import { normalizeDigits } from '../lib/search';
 import React, { useState, useEffect, useMemo } from 'react';

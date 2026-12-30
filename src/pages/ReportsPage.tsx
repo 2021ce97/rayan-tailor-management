@@ -1,5 +1,5 @@
-import CashClosing from '../components/CashClosing';
-import { PeriodFilters, usePeriod } from '../components/PeriodFilters';
+import CashClosing from '../components/accounts/CashClosing';
+import { PeriodFilters, usePeriod } from '../components/shared/PeriodFilters';
 import { useRef, useState } from 'react';
 import { CalendarDays, Printer } from 'lucide-react';
 import type { Expense, Language, Order, ProductSale, ShopSettings } from '../types';

@@ -1,0 +1,7 @@
+.local/
+release/
+dist/
+coverage/
+*.rayan
+*.crdownload
+/*.pdf

@@ -1,6 +1,6 @@
-import StockAlerts from '../components/StockAlerts';
+import StockAlerts from '../components/shared/StockAlerts';
 import {stockStatus,type StockFilter} from '../lib/stock';
-import CompactFilters from '../components/CompactFilters';
+import CompactFilters from '../components/shared/CompactFilters';
 import { confirmRemoval } from '../lib/confirmRemoval';
 import React, { useState, useMemo } from 'react';
 import { Fabric, ShopSettings, Language } from '../types';

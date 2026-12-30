@@ -1,4 +1,4 @@
-import { PeriodFilters, usePeriod } from '../components/PeriodFilters';
+import { PeriodFilters, usePeriod } from '../components/shared/PeriodFilters';
 import { shopFinances, statementFinances } from '../lib/finance';
 import React, { useState } from 'react';
 import type { Expense, Language, Order, ProductSale } from '../types';

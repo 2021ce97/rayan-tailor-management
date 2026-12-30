@@ -1,4 +1,4 @@
-import CompactFilters from '../components/CompactFilters';
+import CompactFilters from '../components/shared/CompactFilters';
 import { confirmRemoval } from '../lib/confirmRemoval';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Expense, ExpenseCategory, ShopSettings, Language, Order, ProductSale } from '../types';

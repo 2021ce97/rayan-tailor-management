@@ -1,7 +1,7 @@
-import {ReturnDialog,ReturnHistory} from '../components/ReturnDialog';
-import { RefundDialog } from '../components/RefundDialog';
-import { RefundHistory } from '../components/RefundHistory';
-import CompactFilters from '../components/CompactFilters';
+import {ReturnDialog,ReturnHistory} from '../components/accounts/ReturnDialog';
+import { RefundDialog } from '../components/accounts/RefundDialog';
+import { RefundHistory } from '../components/accounts/RefundHistory';
+import CompactFilters from '../components/shared/CompactFilters';
 import { normalizeDigits } from '../lib/search';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { 

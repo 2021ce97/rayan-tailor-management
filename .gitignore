@@ -9,3 +9,10 @@ coverage/
 
 .vercel
 .env*.local
+
+# Local verification, release packages and private exports
+.local/
+release/
+*.crdownload
+*.rayan
+/*.pdf

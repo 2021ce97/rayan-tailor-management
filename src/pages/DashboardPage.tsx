@@ -1,6 +1,6 @@
-import { RefundDialog } from '../components/RefundDialog';
+import { RefundDialog } from '../components/accounts/RefundDialog';
 import { Undo2 } from 'lucide-react';
-import CompactFilters from '../components/CompactFilters';
+import CompactFilters from '../components/shared/CompactFilters';
 import { confirmRemoval } from '../lib/confirmRemoval';
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { 

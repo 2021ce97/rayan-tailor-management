@@ -1,4 +1,4 @@
-import BackupPanel from '../components/BackupPanel';
+import BackupPanel from '../components/backup/BackupPanel';
 import { confirmRemoval } from '../lib/confirmRemoval';
 import React, { useState, useMemo } from 'react';
 import { 
@@ -30,7 +30,7 @@ import {
   ArrowUp,
   ArrowDown
 } from 'lucide-react';
-import { ReceiptSettingsPanel } from '../components/ReceiptSettingsPanel';
+import { ReceiptSettingsPanel } from '../components/receipts/ReceiptSettingsPanel';
 
 interface DesignSettingsViewProps {
   designCategories: DesignCategory[];
