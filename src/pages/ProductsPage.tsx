@@ -1,3 +1,5 @@
+import StockAlerts from '../components/StockAlerts';
+import {stockStatus,type StockFilter} from '../lib/stock';
 import CompactFilters from '../components/CompactFilters';
 import { confirmRemoval } from '../lib/confirmRemoval';
 import React, { useState, useMemo } from 'react';
@@ -31,6 +33,7 @@ import {
 } from 'lucide-react';
 
 interface ProductsViewProps {
+  initialStockFilter?:StockFilter;
   products: Product[];
   categories: ProductCategory[];
   currencySymbol: string;
@@ -43,6 +46,7 @@ interface ProductsViewProps {
 }
 
 export const ProductsView: React.FC<ProductsViewProps> = ({
+  initialStockFilter='all',
   products,
   categories,
   currencySymbol: propCurrencySymbol,
@@ -60,7 +64,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const local = (en:string, fa:string, ps:string) => language==='fa' ? fa : language==='ps' ? ps : en;
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'out_of_stock'>('all');
+  const [stockFilter, setStockFilter] = useState<StockFilter>(initialStockFilter);
 
   const lowStockThreshold = storageService.getUiPreferences().productLowStockThreshold;
 
@@ -97,11 +101,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
       const matchesCat = selectedCategory === 'all' || searchText(p.category) === searchText(selectedCategory);
 
-      let matchesStock = true;
-      const s = Number(p.stockQuantity) || 0;
-      if (stockFilter === 'in_stock') matchesStock = s > lowStockThreshold;
-      else if (stockFilter === 'low_stock') matchesStock = s > 0 && s <= lowStockThreshold;
-      else if (stockFilter === 'out_of_stock') matchesStock = s <= 0;
+      const matchesStock = stockFilter==='all'||stockStatus(Number(p.stockQuantity),lowStockThreshold)===stockFilter;
 
       return matchesSearch && matchesCat && matchesStock;
     });
@@ -236,7 +236,9 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         </div>
       </div>
 
-          <section className="orders-tools compact-tools" aria-label={t.filter}>
+          <StockAlerts language={language} products={products} active={stockFilter}
+        onSelect={(_,filter)=>{setStockFilter(filter);setSearchTerm('');setSelectedCategory('all');}}/>
+      <section className="orders-tools compact-tools" aria-label={t.filter}>
         <CompactFilters language={language} search={searchTerm} onSearch={setSearchTerm}
           placeholder={local('Product or code','جنس یا کد','توکی یا کوډ')}
           count={Number(stockFilter!=='all')+Number(selectedCategory!=='all')}

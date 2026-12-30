@@ -22,6 +22,7 @@ export default defineConfig(({command, mode}) => {
       'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(url),
       'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(key),
     },
+    optimizeDeps: { exclude: ['@electric-sql/pglite'] },
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

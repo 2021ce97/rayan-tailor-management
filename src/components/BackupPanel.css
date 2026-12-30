@@ -1,0 +1,15 @@
+
+.backup-panel,.backup-panel fieldset,.backup-panel form,.backup-panel label{display:grid;min-width:0;gap:12px;grid-template-columns:minmax(0,1fr)}
+.backup-panel{max-width:720px;margin:auto;padding:clamp(12px,3vw,24px);background:#fff;color:#163655;border-radius:16px;border:1px solid #aacfcf;line-height:1.55;overflow-wrap:anywhere}
+.backup-panel label{font-weight:600;gap:5px}
+.backup-panel input:not([type=checkbox]),.backup-panel details{width:100%;min-width:0;border:1px solid #acc3d3;padding:10px;border-radius:10px;background:#f3f8fc}
+.backup-panel summary{cursor:pointer}
+.backup-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.backup-panel button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;background:#e6f1f6;border-radius:10px;padding:8px;font-weight:700;white-space:normal}
+.backup-panel button[aria-pressed=true]{background:#194671;color:white}
+.backup-panel .backup-primary{background:#087567;color:white}
+.backup-panel button:disabled{opacity:.6}
+.backup-panel [role=status]{color:#05614e}
+.backup-panel [role=alert]{color:#a62315}
+.backup-panel .backup-consent{grid-template-columns:auto 1fr;align-items:start;padding:12px;background:#fff2cd;color:#79410b;border-radius:10px}
+.backup-panel .backup-consent input{width:20px;height:20px}

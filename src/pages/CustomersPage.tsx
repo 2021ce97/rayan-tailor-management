@@ -1,90 +1,32 @@
-import { RefundHistory } from '../components/RefundHistory';
+import Account from '../components/Account';
 import CompactFilters from '../components/CompactFilters';
-import { ArrowLeft } from 'lucide-react';
 import { confirmRemoval } from '../lib/confirmRemoval';
 import { normalizeDigits } from '../lib/search';
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Customer, 
   Order, 
-  MeasurementField, 
+
   ShopSettings, 
   Language,
   ProductSale
 } from '../types';
 import { translations } from '../translations/i18n';
 import { storageService } from '../services/storage';
-import { searchText, textIncludes } from '../lib/search';
-import { 
-  Users, 
-  Search, 
-  Plus, 
-  Phone, 
-  Scissors, 
-  Calendar, 
-  Edit3, 
-  Trash2, 
-  History, 
-  FileText, 
-  Printer, 
-  UserCheck, 
-  X, 
-  Save, 
-  ChevronRight,
-  ArrowRight,
-  MessageCircle,
-  ExternalLink,
-  ShoppingBag,
-  Tag,
-  DollarSign,
-  CreditCard,
-  CheckCircle2,
-  Clock
-} from 'lucide-react';
+import { textIncludes } from '../lib/search';
+import { Scissors, ShoppingBag, Edit3, X, Save } from 'lucide-react';
 
 interface CustomersViewProps {
   customers: Customer[];
   orders: Order[];
   productSales?: ProductSale[];
-  measurementFields: MeasurementField[];
+  onPayment: () => void;
   shopSettings: ShopSettings;
   language: Language;
   selectedCustomerId?: string | null;
   onViewReceipt: (order: Order) => void;
-  onEditOrder: (order: Order) => void;
   onCustomerUpdated: () => void;
 }
-
-const normalizeMeasurementText = (value: unknown) => searchText(value).replace(/[\s_-]+/g, '');
-
-const isWaistcoatSpecificMeasurement = (field: MeasurementField) => {
-  const fieldText = normalizeMeasurementText(`${field.key} ${field.labelEn} ${field.labelFa} ${field.labelPs}`);
-  return fieldText.includes('waistcoat') || fieldText.includes('wescott') || fieldText.includes('westcoat') || fieldText.includes('vest');
-};
-
-const isWaistcoatMeasurement = (field: MeasurementField) => {
-  const key = normalizeMeasurementText(field.key);
-  const sharedWaistcoatKeys = ['qad', 'shana', 'chati', 'baghal', 'kamar', 'daman', 'yakhan'];
-  return isWaistcoatSpecificMeasurement(field) || sharedWaistcoatKeys.includes(key);
-};
-
-const isLowerBodyMeasurement = (field: MeasurementField) => {
-  const fieldText = normalizeMeasurementText(`${field.key} ${field.labelEn} ${field.labelFa} ${field.labelPs}`);
-  return fieldText.includes('tunban') || fieldText.includes('trouser') || fieldText.includes('pacha') || fieldText.includes('bottom') || fieldText.includes('surin') || fieldText.includes('seat') || fieldText.includes('hip');
-};
-
-const getMeasurementFieldsForGarment = (fields: MeasurementField[], garmentType: string) => {
-  const garmentText = normalizeMeasurementText(garmentType);
-  if (garmentText.includes('waistcoat') || garmentText.includes('wescott') || garmentText.includes('westcoat') || garmentText.includes('vest') || garmentText.includes('واسکت')) {
-    return fields.filter(isWaistcoatMeasurement);
-  }
-
-  if (garmentText.includes('tunban') || garmentText.includes('kameezshalwar') || garmentText.includes('perahan') || garmentText.includes('kurta') || garmentText.includes('پیراهن') || garmentText.includes('کورت')) {
-    return fields.filter(field => !isWaistcoatSpecificMeasurement(field));
-  }
-
-  return fields.filter(field => !isWaistcoatSpecificMeasurement(field) && !isLowerBodyMeasurement(field));
-};
 
 function belongsToCustomer(record: { customerId?: string; customerPhone?: string }, customer: Customer) {
   if (record.customerId) return record.customerId === customer.id;
@@ -96,12 +38,11 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   customers,
   orders,
   productSales = [],
-  measurementFields,
+  onPayment,
   shopSettings,
   language,
   selectedCustomerId,
   onViewReceipt,
-  onEditOrder,
   onCustomerUpdated,
 }) => {
   const t = translations[language];
@@ -116,10 +57,8 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
 
   const [isEditingModalOpen, setIsEditingModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
-  const [historyTab, setHistoryTab] = useState<'all' | 'orders' | 'products'>('all');
   const [balanceFilter,setBalanceFilter] = useState('all');
   const [customerTypeFilter, setCustomerTypeFilter] = useState<'all' | 'tailoring' | 'products'>('tailoring');
-  const [selectedMeasurementGarment, setSelectedMeasurementGarment] = useState('');
 
   // Currency
   const currencySymbol = language === 'ps' 
@@ -137,7 +76,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       if (!sale.customerName && !sale.customerPhone) return;
       const exists = Array.from(directory.values()).some(customer =>
         (sale.customerId && customer.id === sale.customerId) ||
-        Boolean(sale.customerPhone && customer.phone === sale.customerPhone)
+        (!sale.customerId && belongsToCustomer(sale,customer))
       );
       if (!exists) {
         const phone = sale.customerPhone || '';
@@ -158,10 +97,13 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
     return Array.from(directory.values());
   }, [customers, productSales, language]);
 
+  const opened = React.useRef<string | null>(null);
   useEffect(() => {
-    if (selectedCustomerId) {
+    if (!selectedCustomerId) opened.current = null;
+    if (selectedCustomerId && selectedCustomerId !== opened.current) {
       const match = allCustomers.find(c => c.id === selectedCustomerId);
       if (match) {
+        opened.current = selectedCustomerId;
         setActiveCustomer(match);
       }
     }
@@ -177,7 +119,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
     const matchesCustomerType = (cust: Customer) => {
       if (balanceFilter !== 'all' && (accountBalance(cust)>0) !== (balanceFilter==='balance')) return false;
       if (customerTypeFilter === 'all') return true;
-      const hasTailoringOrders = orders.some(order => order.customerId === cust.id || Boolean(cust.phone && order.customerPhone === cust.phone));
+      const hasTailoringOrders = orders.some(order => belongsToCustomer(order,cust));
       const hasProductSales = productSales.some(sale => saleBelongs(sale,cust));
       return customerTypeFilter === 'tailoring' ? hasTailoringOrders || !hasProductSales : hasProductSales;
     };
@@ -207,113 +149,16 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
     return orders.filter(order => belongsToCustomer(order, activeCustomer));
   }, [orders, activeCustomer]);
 
-  const measurementGarments = useMemo(() => {
-    const garmentTypes = activeCustomerOrders.map(order => order.garmentType).filter(Boolean);
-    if (garmentTypes.length === 0 && activeCustomer?.preferredGarmentType) {
-      garmentTypes.push(activeCustomer.preferredGarmentType);
-    }
-    return Array.from(new Set(garmentTypes));
-  }, [activeCustomerOrders, activeCustomer]);
-
-  useEffect(() => {
-    if (!measurementGarments.includes(selectedMeasurementGarment)) {
-      setSelectedMeasurementGarment(measurementGarments[0] || '');
-    }
-  }, [measurementGarments, selectedMeasurementGarment]);
-
-  const visibleMeasurementFields = useMemo(() => {
-    if (!selectedMeasurementGarment) return [];
-    return getMeasurementFieldsForGarment(measurementFields, selectedMeasurementGarment);
-  }, [measurementFields, selectedMeasurementGarment]);
-
-  // Only display measurement fields that have an actual saved value (no extra blank or dash fields)
-  const savedMeasurementsToDisplay = useMemo(() => {
-    if (!activeCustomer?.standardMeasurements) return [];
-
-    const baseFields = visibleMeasurementFields.length > 0 ? visibleMeasurementFields : measurementFields;
-    
-    // Only return fields that have a real, non-empty measurement value and valid label
-    const validFields = baseFields
-      .filter(field => {
-        const label = language === 'ps' ? field.labelPs : language === 'fa' ? field.labelFa : field.labelEn;
-        const val = activeCustomer.standardMeasurements?.[field.key];
-        const hasLabel = Boolean((label || '').trim());
-        const hasVal = val !== undefined && val !== null && String(val).trim() !== '' && String(val).trim() !== '-';
-        return hasLabel && hasVal;
-      })
-      .map(field => {
-        const label = (language === 'ps' ? field.labelPs : language === 'fa' ? field.labelFa : field.labelEn) || field.labelEn || field.key;
-        const val = activeCustomer.standardMeasurements?.[field.key];
-        return {
-          id: field.id || field.key,
-          key: field.key,
-          label: label.trim(),
-          val: String(val).trim()
-        };
-      });
-
-    // Also include any extra non-empty custom measurement keys that have saved values
-    const displayedKeys = new Set(validFields.map(f => f.key));
-    const extraFields: { id: string; key: string; label: string; val: string }[] = [];
-
-    Object.entries(activeCustomer.standardMeasurements).forEach(([k, rawVal]) => {
-      if (displayedKeys.has(k)) return;
-      const valStr = rawVal !== undefined && rawVal !== null ? String(rawVal).trim() : '';
-      if (!valStr || valStr === '-') return;
-
-      const matchedField = measurementFields.find(f => f.key === k);
-      const label = matchedField 
-        ? ((language === 'ps' ? matchedField.labelPs : language === 'fa' ? matchedField.labelFa : matchedField.labelEn) || matchedField.labelEn)
-        : k;
-      if (label && label.trim()) {
-        extraFields.push({
-          id: `custom_${k}`,
-          key: k,
-          label: label.trim(),
-          val: valStr
-        });
-      }
-    });
-
-    return [...validFields, ...extraFields];
-  }, [activeCustomer, visibleMeasurementFields, measurementFields, language]);
-
   // Customer product purchases
   const activeCustomerSales = useMemo(() => {
     if (!activeCustomer) return [];
     return productSales.filter(sale=>saleBelongs(sale,activeCustomer));
   }, [productSales, activeCustomer]);
 
-  // Combined statistics for active customer profile
-  const customerStats = useMemo(() => {
-    const totalOrderSpend = activeCustomerOrders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
-    const totalOrderBalance = activeCustomerOrders.reduce((sum, o) => sum + (Number(o.balanceAmount) || 0), 0);
-    const totalProductSpend = activeCustomerSales.reduce((sum, s) => sum + (Number(s.totalAmount) || 0), 0);
-    const grandTotalSpend = totalOrderSpend + totalProductSpend;
-
-    return {
-      totalOrderSpend,
-      totalOrderBalance: totalOrderBalance + activeCustomerSales.reduce((sum,s)=>sum+Number(s.balanceAmount || 0),0),
-      totalProductSpend,
-      grandTotalSpend,
-      ordersCount: activeCustomerOrders.length,
-      salesCount: activeCustomerSales.length,
-      totalCount: activeCustomerOrders.length + activeCustomerSales.length
-    };
-  }, [activeCustomerOrders, activeCustomerSales]);
-
   // Open Edit/Add Modal
   const handleOpenEditModal = (cust?: Customer) => {
     if (cust) {
-      const history = orders.filter(order => belongsToCustomer(order, cust))
-        .sort((first, second) => (first.orderDate || first.createdAt).localeCompare(second.orderDate || second.createdAt));
-      const previousMeasurements = Object.assign({}, ...history.flatMap(order => [
-        order.measurements, ...(order.items || []).map(item => item.measurements),
-      ]));
-      setEditingCustomer({
-        ...cust,
-        standardMeasurements: { ...previousMeasurements, ...cust.standardMeasurements },
-      });
+      setEditingCustomer({...cust});
     } else {
       setEditingCustomer({
         id: 'cust_' + Date.now(),
@@ -338,23 +183,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       return;
     }
 
-    // Clean up measurement values: remove empty or dash entries
-    const cleanedMeasurements: Record<string, string> = {};
-    if (editingCustomer.standardMeasurements) {
-      Object.entries(editingCustomer.standardMeasurements).forEach(([k, v]) => {
-        const trimmed = String(v ?? '').trim();
-        if (trimmed && trimmed !== '-') {
-          cleanedMeasurements[k] = trimmed;
-        }
-      });
-    }
-
-    const customerToSave: Customer = {
-      ...editingCustomer,
-      name: editingCustomer.name.trim(),
-      standardMeasurements: cleanedMeasurements
-    };
-
+    const customerToSave = {...editingCustomer, name:editingCustomer.name.trim()};
     await storageService.saveCustomerAsync(customerToSave);
     setIsEditingModalOpen(false);
     setActiveCustomer(customerToSave);
@@ -421,11 +250,9 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               <tbody>{[...filteredCustomers].sort((a,b)=>accountBalance(b)-accountBalance(a)||a.name.localeCompare(b.name)).map(customer => <tr key={customer.id} data-selected={activeCustomer?.id === customer.id}>
                 <th scope="row"><button type="button" aria-pressed={activeCustomer?.id === customer.id} onClick={() => {
                   setActiveCustomer(customer);
-                  const latest = orders.find(order => order.customerId === customer.id || Boolean(customer.phone && order.customerPhone === customer.phone));
-                  setSelectedMeasurementGarment(latest?.garmentType || customer.preferredGarmentType || '');
                 }}>{customer.name}<bdi className="account-phone" dir="ltr">{normalizeDigits(customer.phone)}</bdi></button></th>
                 <td><bdi>{normalizeDigits(customer.phone) || '—'}</bdi></td>
-                <td>{accountBalance(customer).toLocaleString()} {currencySymbol}</td><td><button type="button" className="directory-new" aria-label={t.edit + " · " + customer.name} title={t.edit}
+                <td>{accountBalance(customer).toLocaleString(undefined,{maximumFractionDigits:2})} {currencySymbol}</td><td><button type="button" className="directory-new" aria-label={t.edit + " · " + customer.name} title={t.edit}
                   onClick={() => { setActiveCustomer(customer); handleOpenEditModal(customer); }}><Edit3 size={16}/></button></td>
               </tr>)}</tbody>
             </table>
@@ -433,365 +260,11 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Active Customer Details & Saved Measurements (7 Cols) */}
-        <div className={activeCustomer ? "lg:col-span-12" : "hidden"}>
-          {activeCustomer ? (
-            <div className="ui-panel tone-violet bg-surface rounded-2xl border border-line shadow-xs p-4 sm:p-6 space-y-5 sm:space-y-6">
-              <button type="button" className="nav-back" aria-label={language==='en'?'Back':language==='fa'?'بازگشت':'شاته'} onClick={()=>setActiveCustomer(null)}><ArrowLeft size={18}/></button>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-12 h-12 rounded-2xl bg-ink border border-ink flex items-center justify-center text-accent-soft font-black text-lg">
-                    {activeCustomer.name.charAt(0)}
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-lg font-black text-ink truncate">
-                      {activeCustomer.name}
-                    </h2>
-                    <div className="flex items-center gap-2 text-xs text-muted font-mono mt-0.5">
-                      <Phone className="w-3.5 h-3.5" />
-                      <span>{normalizeDigits(activeCustomer.phone)}</span>
-                      {activeCustomer.whatsapp && activeCustomer.whatsapp !== activeCustomer.phone && (
-                        <span className="text-emerald-700 font-semibold">WA: {activeCustomer.whatsapp}</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Profile Quick Actions */}
-                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-
-
-                  <button
-                    onClick={() => handleOpenEditModal(activeCustomer)}
-                    className="ui-icon-button p-1.5 text-ink hover:text-black bg-surface-muted hover:bg-stone-200 rounded-lg transition border border-line cursor-pointer"
-                    title={t.edit}
-                  >
-                    <Edit3 className="w-4 h-4" />
-                  </button>
-
-                  <button
-                    onClick={() => handleDeleteCustomer(activeCustomer)}
-                    className="ui-icon-button ui-icon-button--danger p-1.5 text-stone-400 hover:text-rose-600 bg-surface-muted hover:bg-rose-50 rounded-lg transition border border-line cursor-pointer"
-                    title={t.delete}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Saved Measurements Matrix */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-sm text-ink flex items-center gap-1.5">
-                    <span className="w-1 h-3.5 bg-accent rounded-full inline-block" />
-                    <Scissors className="w-4 h-4 text-accent" />
-                    <span>{t.savedMeasurements} ({t.unitInches})</span>
-                  </h3>
-                  <span className="text-xs text-muted">
-                    {language === 'fa' ? 'اندازه‌های استاندارد این مشتری' : 'Standard measurements profile'}
-                  </span>
-                </div>
-
-                {measurementGarments.length > 1 && (
-                  <div className="flex flex-wrap gap-1.5 rounded-xl bg-stone-100 p-1.5">
-                    {measurementGarments.map(garmentType => (
-                      <button
-                        key={garmentType}
-                        type="button"
-                        onClick={() => setSelectedMeasurementGarment(garmentType)}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
-                          selectedMeasurementGarment === garmentType
-                            ? 'bg-surface text-ink shadow-xs'
-                            : 'text-stone-600 hover:bg-surface/70'
-                        }`}
-                      >
-                        {garmentType}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {savedMeasurementsToDisplay.length === 0 ? (
-                  <div className="py-6 px-4 bg-surface-muted rounded-xl border border-dashed border-line text-center">
-                    <p className="text-xs text-stone-500 font-medium">
-                      {language === 'fa' 
-                        ? 'هیچ اندازه ثبت شده‌ای برای این مشتری موجود نیست.' 
-                        : language === 'ps' 
-                        ? 'د دې پېرودونکي لپاره اندازه نه ده ثبت شوې.' 
-                        : 'No saved measurements recorded for this customer.'}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
-                    {savedMeasurementsToDisplay.map(item => (
-                      <div 
-                        key={item.id} 
-                        className="p-2.5 bg-surface-muted rounded-xl border border-line text-center hover:border-accent/60 transition"
-                      >
-                        <span className="text-[11px] font-semibold text-muted block truncate" title={item.label}>
-                          {item.label}
-                        </span>
-                        <span className="font-mono font-black text-sm text-ink mt-0.5 block">
-                          {item.val}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Notes & Address */}
-              {(activeCustomer.notes || activeCustomer.address) && (
-                <div className="p-3 bg-surface-muted rounded-xl border border-line text-xs space-y-1">
-                  {activeCustomer.address && (
-                    <p className="text-ink">
-                      <b className="text-ink">{t.shopAddress}:</b> {activeCustomer.address}
-                    </p>
-                  )}
-                  {activeCustomer.notes && (
-                    <p className="text-ink">
-                      <b className="text-ink">{t.notes}:</b> {activeCustomer.notes}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {/* Customer Financial Overview Metric Chips */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-                <div className="p-3 bg-stone-50 rounded-xl border border-stone-200">
-                  <span className="text-[10px] uppercase tracking-wider text-stone-500 font-bold block">
-                    {language === 'fa' ? 'سفارشات خیاطی' : language === 'ps' ? 'د خیاطۍ فرمایشونه' : 'Tailoring Orders'}
-                  </span>
-                  <div className="flex items-baseline gap-1 mt-0.5">
-                    <span className="font-mono font-black text-sm text-ink">
-                      {customerStats.totalOrderSpend.toLocaleString('en-US')}
-                    </span>
-                    <span className="text-[10px] text-stone-500">{currencySymbol}</span>
-                    <span className="text-[10px] font-bold text-stone-600 ms-auto">
-                      ({customerStats.ordersCount})
-                    </span>
-                  </div>
-                </div>
-
-                <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200/80">
-                  <span className="text-[10px] uppercase tracking-wider text-emerald-800 font-bold block">
-                    {language === 'fa' ? 'خرید محصولات' : language === 'ps' ? 'د اجناسو پیرود' : 'Product Purchases'}
-                  </span>
-                  <div className="flex items-baseline gap-1 mt-0.5">
-                    <span className="font-mono font-black text-sm text-emerald-900">
-                      {customerStats.totalProductSpend.toLocaleString('en-US')}
-                    </span>
-                    <span className="text-[10px] text-emerald-700">{currencySymbol}</span>
-                    <span className="text-[10px] font-bold text-emerald-700 ms-auto">
-                      ({customerStats.salesCount})
-                    </span>
-                  </div>
-                </div>
-
-                <div className="p-3 bg-rose-50/60 rounded-xl border border-rose-200/80">
-                  <span className="text-[10px] uppercase tracking-wider text-rose-800 font-bold block">
-                    {t.totalBalanceDue}
-                  </span>
-                  <div className="flex items-baseline gap-1 mt-0.5">
-                    <span className="font-mono font-black text-sm text-rose-700">
-                      {customerStats.totalOrderBalance.toLocaleString('en-US')}
-                    </span>
-                    <span className="text-[10px] text-rose-600">{currencySymbol}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Customer Activity History: Orders & Product Purchases */}
-              <div className="space-y-3 pt-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-2">
-                  <h3 className="font-bold text-sm text-ink flex items-center gap-1.5">
-                    <span className="w-1 h-3.5 bg-accent rounded-full inline-block" />
-                    <History className="w-4 h-4 text-accent" />
-                    <span>{t.customerHistory}</span>
-                    <span className="text-xs font-mono font-bold text-stone-500">
-                      ({customerStats.totalCount})
-                    </span>
-                  </h3>
-
-                  {/* Filter Sub-Tabs */}
-                  <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-xl text-[11px] font-bold">
-                    <button
-                      type="button"
-                      onClick={() => setHistoryTab('all')}
-                      className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                        historyTab === 'all'
-                          ? 'bg-surface text-ink shadow-xs'
-                          : 'text-stone-600 hover:text-stone-900'
-                      }`}
-                    >
-                      {t.all} ({customerStats.totalCount})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setHistoryTab('orders')}
-                      className={`px-2.5 py-1 rounded-lg transition cursor-pointer flex items-center gap-1 ${
-                        historyTab === 'orders'
-                          ? 'bg-surface text-ink shadow-xs'
-                          : 'text-stone-600 hover:text-stone-900'
-                      }`}
-                    >
-                      <Scissors className="w-3 h-3 text-accent" />
-                      <span>{language === 'fa' ? 'سفارشات' : language === 'ps' ? 'فرمایشونه' : 'Orders'} ({customerStats.ordersCount})</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setHistoryTab('products')}
-                      className={`px-2.5 py-1 rounded-lg transition cursor-pointer flex items-center gap-1 ${
-                        historyTab === 'products'
-                          ? 'bg-surface text-ink shadow-xs'
-                          : 'text-stone-600 hover:text-stone-900'
-                      }`}
-                    >
-                      <ShoppingBag className="w-3 h-3 text-emerald-600" />
-                      <span>{language === 'fa' ? 'محصولات' : language === 'ps' ? 'اجناس' : 'Products'} ({customerStats.salesCount})</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Empty State */}
-                {customerStats.totalCount === 0 ? (
-                  <p className="text-xs text-muted italic py-3 text-center">
-                    {language === 'fa' ? 'هنوز سفارشی یا خریدی برای این مشتری ثبت نشده است.' : 'No orders or product purchases recorded for this customer.'}
-                  </p>
-                ) : (
-                  <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
-                    {/* 1. Tailoring Orders List */}
-                    {(historyTab === 'all' || historyTab === 'orders') && activeCustomerOrders.map(ord => (
-                      <div 
-                        key={`order-${ord.id}`}
-                        className="p-3 bg-surface-muted hover:bg-stone-200/50 rounded-xl border border-line flex items-center justify-between gap-3 text-xs transition"
-                      >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono font-black text-ink">#{ord.orderNumber}</span>
-                            <span className="inline-flex items-center gap-1 font-semibold text-ink">
-                              <Scissors className="w-3 h-3 text-accent" />
-                              <span>{ord.garmentType}</span>
-                            </span>
-                            {ord.fabricName && (
-                              <span className="text-[10px] text-stone-500">({ord.fabricName})</span>
-                            )}
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                              ord.status === 'ready' ? 'bg-emerald-100 text-emerald-800' :
-                              ord.status === 'in_progress' ? 'bg-blue-100 text-blue-800' :
-                              ord.status === 'delivered' ? 'bg-purple-100 text-purple-800' : 'bg-teal-100 text-teal-800'
-                            }`}>
-                              {t[('status' + ord.status.charAt(0).toUpperCase() + ord.status.slice(1).replace('_', '')) as keyof typeof t] || ord.status}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-3 text-[11px] text-muted font-mono flex-wrap">
-                            <span className="flex items-center gap-1">
-                              <Calendar className="w-3 h-3 text-stone-400" />
-                              <span>{ord.orderDate}</span>
-                            </span>
-                            <span>•</span>
-                            <span className="font-bold text-ink">
-                              {ord.totalAmount} {currencySymbol}
-                            </span>
-                            <RefundHistory showReason refunds={ord.refunds} language={language} currency={currencySymbol} />
-                            {ord.balanceAmount > 0 ? (
-                              <span className="text-rose-600 font-bold">
-                                ({t.balanceRemaining}: {ord.balanceAmount} {currencySymbol})
-                              </span>
-                            ) : (
-                              <span className="text-emerald-700 font-bold">({t.paid})</span>
-                            )}
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => onViewReceipt(ord)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-surface hover:bg-stone-100 border border-line rounded-lg text-[11px] font-bold text-ink transition cursor-pointer shadow-2xs shrink-0"
-                          title={t.print}
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                          <span>{t.print}</span>
-                        </button>
-                      </div>
-                    ))}
-
-                    {/* 2. Product Purchases List */}
-                    {(historyTab === 'all' || historyTab === 'products') && activeCustomerSales.map(sale => (
-                      <div 
-                        key={`sale-${sale.id}`}
-                        className="p-3 bg-emerald-50/40 hover:bg-emerald-50/70 rounded-xl border border-emerald-200/70 flex items-center justify-between gap-3 text-xs transition"
-                      >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="inline-flex items-center gap-1 font-bold text-ink">
-                              <ShoppingBag className="w-3.5 h-3.5 text-emerald-600" />
-                              <span>{sale.productName}</span>
-                            </span>
-                            {sale.category && (
-                              <span className="text-[10px] px-1.5 py-0.5 bg-surface rounded-md border border-emerald-200 text-emerald-800 font-semibold">
-                                {sale.category}
-                              </span>
-                            )}
-                            <span className="text-[10px] font-black px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded-md font-mono">
-                              &times; {sale.quantity}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-3 text-[11px] text-stone-600 font-mono flex-wrap">
-                            <span className="flex items-center gap-1 font-sans text-stone-500">
-                              <Calendar className="w-3 h-3 text-stone-400" />
-                              <span>{sale.saleDate ? sale.saleDate.split('T')[0] : '-'}</span>
-                            </span>
-                            <span>•</span>
-                            <span className="font-bold text-ink">
-                              {sale.totalAmount.toLocaleString('en-US')} {currencySymbol}
-                            </span>
-                            <span className="text-stone-400">
-                              ({sale.sellingPrice.toLocaleString('en-US')} {currencySymbol}/{t.units || 'unit'})
-                            </span>
-                            {sale.paymentMethod && (
-                              <span className="text-[10px] uppercase font-bold text-stone-500 font-sans">
-                                {sale.paymentMethod}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="text-end shrink-0">
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                            {language === 'fa' ? 'خرید محصول' : language === 'ps' ? 'د جنس پیرود' : 'Product Purchase'}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-
-                    {/* Tab specific empty states */}
-                    {historyTab === 'orders' && activeCustomerOrders.length === 0 && (
-                      <p className="text-xs text-stone-500 italic py-2 text-center">
-                        {language === 'fa' ? 'هیچ سفارش خیاطی برای این مشتری یافت نشد.' : 'No tailoring orders found for this customer.'}
-                      </p>
-                    )}
-                    {historyTab === 'products' && activeCustomerSales.length === 0 && (
-                      <p className="text-xs text-stone-500 italic py-2 text-center">
-                        {language === 'fa' ? 'هیچ خرید محصولی برای این مشتری یافت نشد.' : 'No product purchases found for this customer.'}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="bg-surface rounded-2xl border border-line shadow-xs p-12 text-center text-muted">
-              <Users className="w-12 h-12 mx-auto mb-2 opacity-40 text-accent" />
-              <p className="text-sm font-bold text-ink">{t.customerProfile}</p>
-              <p className="text-xs mt-1">
-                {language === 'fa' ? 'لطفاً یک مشتری را از لیست سمت چپ انتخاب کنید' : 'Please select a customer from the left list'}
-              </p>
-            </div>
-          )}
-        </div>
+        {activeCustomer && <Account customer={activeCustomer} orders={activeCustomerOrders} sales={activeCustomerSales}
+          currency={currencySymbol} settings={shopSettings} language={language} onPayment={onPayment}
+          onBack={()=>setActiveCustomer(null)} onEdit={()=>handleOpenEditModal(activeCustomer)}
+          onDelete={customers.some(c=>c.id===activeCustomer.id) ? ()=>handleDeleteCustomer(activeCustomer) : undefined}
+          onReceipt={onViewReceipt}/>}
       </div>
 
       {/* Add / Edit Customer Modal */}
@@ -861,66 +334,6 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                   />
                 </div>
               </div>
-
-              {/* Standard Measurements Grid */}
-              <div className="border-t border-line pt-3">
-                <label className="block font-bold text-ink mb-2">
-                  {t.savedMeasurements} ({t.unitInches})
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {[...new Map<string, Pick<MeasurementField, "id" | "key" | "labelEn" | "labelFa" | "labelPs">>([
-                    ...measurementFields.map(field => [field.key, field] as const),
-                    ...Object.keys(editingCustomer.standardMeasurements || {})
-                      .filter(key => !measurementFields.some(field => field.key === key))
-                      .map(key => [key, { id: key, key, labelEn: key, labelFa: key, labelPs: key }] as const),
-                  ]).values()]
-                    .filter(field => {
-                      const label = (language === 'ps' ? field.labelPs : language === 'fa' ? field.labelFa : field.labelEn) || field.labelEn;
-                      return field.key && label && label.trim() !== '';
-                    })
-                    .map(field => {
-                      const label = language === 'ps' ? field.labelPs : language === 'fa' ? field.labelFa : field.labelEn;
-                      const saved = editingCustomer.standardMeasurements?.[field.key];
-                      const val = saved ?? '';
-
-                    return (
-                      <div key={field.id} className="p-2 bg-surface-muted rounded-lg border border-line">
-                        <span className="text-[10px] font-bold text-muted block">{label}</span>
-                        <input
-                          type="text"
-                          value={val}
-                          onChange={e => {
-                            const newM = { ...(editingCustomer.standardMeasurements || {}), [field.key]: e.target.value };
-                            setEditingCustomer({ ...editingCustomer, standardMeasurements: newM });
-                          }}
-                          aria-label={label}
-                          inputMode="decimal"
-                          className="w-full mt-1 px-1.5 py-1 bg-surface border border-line rounded text-xs font-mono font-bold text-center focus:outline-hidden focus:border-accent"
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Payment information stays linked to the original bill. */}
-              {(activeCustomerOrders.length > 0 || activeCustomerSales.length > 0) && (
-                <section className="customer-edit-payments">
-                  <h4>{t.paymentStatus}</h4>
-                  <ul>
-                    {[...activeCustomerOrders, ...activeCustomerSales].map(record => (
-                      <li key={record.id}>
-                        <div>
-                          <strong>{'orderNumber' in record ? t.orderNumber + ' ' + record.orderNumber : record.productName}</strong>
-                          {'refunds' in record && <RefundHistory showReason refunds={record.refunds} language={language} currency={currencySymbol} />}
-                          <span>{t.totalAmount} <bdi>{record.totalAmount}</bdi> · {t.paidAmount} <bdi>{record.paidAmount ?? record.totalAmount}</bdi> · {t.balanceRemaining} <bdi>{record.balanceAmount ?? 0}</bdi></span>
-                        </div>
-                        {'orderNumber' in record && <button type="button" onClick={() => onEditOrder(record)}>{t.editOrder}</button>}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
 
               {/* Notes */}
               <div>

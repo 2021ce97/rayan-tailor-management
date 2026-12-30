@@ -1,3 +1,4 @@
+import BackupPanel from '../components/BackupPanel';
 import { confirmRemoval } from '../lib/confirmRemoval';
 import React, { useState, useMemo } from 'react';
 import { 
@@ -16,8 +17,6 @@ import {
   Plus, 
   Trash2, 
   Pencil, 
-  Download, 
-  Upload, 
   Check, 
   Building2, 
   X,
@@ -43,12 +42,10 @@ interface DesignSettingsViewProps {
   onUpdateDesignCategories?: (cats: DesignCategory[]) => void;
   onUpdateMeasurementFields?: (fields: MeasurementField[]) => void;
   onUpdateShopSettings?: (settings: ShopSettings) => void;
-  onDataReset?: () => void;
   // Alternative handler names for maximum backwards compatibility
   onCategoryUpdated?: () => void;
   onMeasurementFieldsUpdated?: () => void;
   onSettingsUpdated?: () => void;
-  onDatabaseRestored?: () => void;
 }
 
 const measurementTemplates = [
@@ -101,11 +98,9 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
   onUpdateDesignCategories,
   onUpdateMeasurementFields,
   onUpdateShopSettings,
-  onDataReset,
   onCategoryUpdated,
   onMeasurementFieldsUpdated,
   onSettingsUpdated,
-  onDatabaseRestored,
 }) => {
   const t = translations[language];
 
@@ -654,37 +649,6 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
     if (onUpdateShopSettings) onUpdateShopSettings(shop);
     if (onSettingsUpdated) onSettingsUpdated();
     showNotification(t.savedSuccessfully);
-  };
-
-  // ================= BACKUP ACTIONS =================
-  const handleExportBackup = () => {
-    const json = storageService.exportFullDatabase();
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Rayan_Tailor_Management_${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showNotification(language === 'fa' ? 'فایل پشتیبان با موفقیت دانلود شد' : 'Backup downloaded successfully');
-  };
-
-  const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const content = event.target?.result as string;
-      if (content && storageService.importFullDatabase(content)) {
-        if (onDataReset) onDataReset();
-        if (onDatabaseRestored) onDatabaseRestored();
-        showNotification(language === 'fa' ? 'اطلاعات با موفقیت بازیابی شد' : 'Backup restored successfully');
-      } else {
-        alert('Invalid backup file');
-      }
-    };
-    reader.readAsText(file);
   };
 
   return (
@@ -1891,69 +1855,7 @@ export const DesignSettingsView: React.FC<DesignSettingsViewProps> = ({
         /></div>
       )}
 
-      {/* ================= TAB 6: BACKUP & RESTORE ================= */}
-      {activeTab === 'backup' && (
-        <div className="settings-section tone-rose bg-surface p-4 sm:p-6 rounded-2xl border border-line shadow-xs space-y-6">
-          <div>
-            <h3 className="font-bold text-sm text-ink">
-              {t.backupAndRestore}
-            </h3>
-            <p className="text-xs text-muted mt-0.5">
-              {t.backupDescription}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Export Backup */}
-            <div className="p-5 bg-surface-muted rounded-2xl border border-line space-y-3 flex flex-col justify-between">
-              <div>
-                <h4 className="font-bold text-xs text-ink flex items-center gap-2">
-                  <Download className="w-4 h-4 text-accent" />
-                  <span>{t.exportBackup}</span>
-                </h4>
-                <p className="text-[11px] text-muted mt-1">
-                  {language === 'fa' ? 'یک نسخه کامل از تمام سفارشات، مشتریان، رخت‌ها، محصولات و تنظیمات دانلود کنید.' : 'Download complete JSON database backup.'}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleExportBackup}
-                className="w-full py-2.5 bg-ink hover:bg-black text-accent-soft text-xs font-bold rounded-xl transition cursor-pointer flex items-center justify-center gap-2 shadow-xs"
-              >
-                <Download className="w-4 h-4" />
-                <span>{t.exportBackup}</span>
-              </button>
-            </div>
-
-            {/* Import Backup */}
-            <div className="p-5 bg-surface-muted rounded-2xl border border-line space-y-3 flex flex-col justify-between">
-              <div>
-                <h4 className="font-bold text-xs text-ink flex items-center gap-2">
-                  <Upload className="w-4 h-4 text-accent" />
-                  <span>{t.importBackup}</span>
-                </h4>
-                <p className="text-[11px] text-muted mt-1">
-                  {language === 'fa' ? 'فایل نسخه پشتیبان قبلی (JSON) را بارگذاری نمایید.' : 'Restore previous JSON database backup.'}
-                </p>
-              </div>
-
-              <label className="w-full py-2.5 bg-surface border border-line hover:border-accent text-ink text-xs font-bold rounded-xl transition cursor-pointer flex items-center justify-center gap-2 shadow-xs text-center">
-                <Upload className="w-4 h-4 text-accent" />
-                <span>{t.importBackup}</span>
-                <input
-                  type="file"
-                  accept=".json"
-                  onChange={handleImportBackup}
-                  className="hidden"
-                />
-              </label>
-            </div>
-
-          </div>
-
-        </div>
-      )}
+      {activeTab === 'backup' && <BackupPanel language={language}/>}
     </div>
   );
 };

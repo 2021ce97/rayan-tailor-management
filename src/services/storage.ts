@@ -1,3 +1,4 @@
+import {postPayment, type Bill} from '../lib/account';
 import { refundPreview } from '../lib/refund';
 import {
   Customer,
@@ -250,6 +251,18 @@ export const storageService = {
     return state.productBrands;
   },
   getProductSales: () => state.productSales,
+  async returnRetailItem(sale:ProductSale, request:{id:string;quantity:number;reason:string;restock:boolean}) {
+    const {data,error}=await supabase.rpc('return_retail_item',{
+      p_sale_id:sale.id,p_request_id:request.id,p_quantity:request.quantity,p_reason:request.reason.trim(),
+      p_restock:request.restock,p_expected_quantity:sale.quantity,p_expected_paid:sale.paidAmount,p_expected_total:sale.totalAmount
+    });
+    if(error) throw error;
+    if(data?.sale?.id!==sale.id || !['saved','retry','conflict'].includes(data.result)) throw new Error('Unconfirmed return');
+    const updated=fromDatabaseRow('product_sales',data.sale) as ProductSale;
+    state.productSales=replace(state.productSales,updated);
+    if(data.product?.id) state.products=replace(state.products,fromDatabaseRow('products',data.product));
+    return {sale:updated,conflict:data.result==='conflict'};
+  },
   async recordProductSale(value: ProductSale) {
     requireSupabase();
     const {data,error} = await supabase.rpc("record_retail_sale",{p_sale:toDatabaseRows("product_sales",value)});
@@ -311,18 +324,19 @@ export const storageService = {
       const customer = await this.syncCustomerFromOrder(saved);
       saved = { ...saved, customerId: customer.id };
       const previous = state.orders.find(row => row.id === saved.id);
-      if (saved.refunds?.length || previous?.refunds?.length) {
+      if (previous || saved.refunds?.length) {
         const history = previous?.refunds ?? [];
         const refunds = saved.refunds ?? [];
         const attempt = refunds[history.length];
         const conflict = Object.assign(new Error('Order changed. Check refund history before proceeding.'), {name: 'RefundConflict'});
-        if (!previous || refunds.length < history.length || refunds.length > history.length + 1 ||
+        if (!previous || (!attempt && Number(saved.paidAmount) !== Number(previous.paidAmount)) || JSON.stringify(saved.deliveryPayments ?? []) !== JSON.stringify(previous.deliveryPayments ?? []) || refunds.length < history.length || refunds.length > history.length + 1 ||
             history.some((r,i) => r.id !== refunds[i].id || r.refundedAt !== refunds[i].refundedAt) ||
             (attempt && (!attempt.id || Number(previous.paidAmount) !== attempt.paidBefore))) throw conflict;
 
         const { data, error } = await supabase.from('orders').update(toDatabaseRows('orders', saved))
           .eq('id', saved.id).eq('paid_amount', previous.paidAmount).eq('total_amount', previous.totalAmount)
-          .eq('refunds', JSON.stringify(previous.refunds ?? [])).select('id');
+          .eq('refunds', JSON.stringify(previous.refunds ?? []))
+          .eq('delivery_payments', JSON.stringify(previous.deliveryPayments ?? [])).select('id');
         if (error) throw error;
         if (data?.length !== 1) {
           // A committed PATCH with a lost response no longer matches the old balance.
@@ -344,7 +358,15 @@ export const storageService = {
   async saveOrderAsync(value: Order) {
     return this.saveOrder(value, true);
   },
-  async refundPayment(order: Order, request: { id:string; amount:number; reason:string; date:string }) {
+  async receivePayment(bill:Bill, amount:number, id:string, paidAt:string) {
+    const {table,row,saved} = await postPayment(supabase,bill,amount,id,paidAt);
+    if (!row) return false;
+    const updated = fromDatabaseRow(table,row);
+    if (table==='orders') state.orders = replace(state.orders,updated);
+    else state.productSales = replace(state.productSales,updated);
+    return saved;
+  },
+  async refundPayment(order: import('../lib/refund').RefundBill, request: { id:string; amount:number; reason:string; date:string }) {
     const { valid, paidAmount, balanceAmount } = refundPreview(order, request.amount, request.date);
     const history = order.refunds ?? [];
     const reason = request.reason.trim();
@@ -353,20 +375,22 @@ export const storageService = {
     const entry = { id: request.id, amount: request.amount, reason, refundedAt: request.date,
       paidBefore: order.paidAmount, paidAfter: paidAmount, totalBefore: order.totalAmount, totalAfter: order.totalAmount };
     // Only update financial fields. A concurrent payment or refund invalidates this snapshot.
-    const result = await supabase.from('orders').update({
+    const table = order.retail ? 'product_sales' : 'orders';
+    const result = await supabase.from(table).update({
       refunds: [...history, entry], paid_amount: paidAmount, balance_amount: balanceAmount,
-      payment_status: paidAmount === 0 ? 'unpaid' : 'partial', updated_at: new Date().toISOString()
+      payment_status: paidAmount === 0 ? 'unpaid' : 'partial', updated_at: order.retail ? undefined : new Date().toISOString()
     }).eq('id', order.id).eq('paid_amount', order.paidAmount).eq('total_amount', order.totalAmount)
       .eq('refunds', JSON.stringify(history)).select('*');
     if (result.error) throw result.error;
     let row = result.data?.[0];
     if (!row) {
-      const check = await supabase.from('orders').select('*').eq('id',order.id);
+      const check = await supabase.from(table).select('*').eq('id',order.id);
       if (check.error) throw check.error;
       row = check.data?.[0];
     }
     if (!row) return false;
-    state.orders = replace(state.orders, fromDatabaseRow('orders',row));
+    if (order.retail) state.productSales = replace(state.productSales, fromDatabaseRow('product_sales',row));
+    else state.orders = replace(state.orders, fromDatabaseRow('orders',row));
     return Boolean(row.refunds?.some((r:{id?:string})=>r.id===request.id));
   },
   async deliverOrder(order: Order, payment: number) {
@@ -566,18 +590,6 @@ export const storageService = {
     try {
       localStorage.setItem("tailor_app_lang_v1", value);
     } catch {}
-  },
-  exportFullDatabase() {
-    return JSON.stringify(
-      { version: 3, exportedAt: new Date().toISOString(), ...state },
-      null,
-      2,
-    );
-  },
-  importFullDatabase(_value: string) {
-    throw new Error(
-      "Local import is disabled. Import data directly into Supabase.",
-    );
   },
   generateNextOrderNumber() {
     const numbers = state.orders

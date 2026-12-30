@@ -1,3 +1,5 @@
+import StockAlerts from '../components/StockAlerts';
+import {stockStatus,type StockFilter} from '../lib/stock';
 import CompactFilters from '../components/CompactFilters';
 import { confirmRemoval } from '../lib/confirmRemoval';
 import React, { useState, useMemo } from 'react';
@@ -21,6 +23,7 @@ import {
 } from 'lucide-react';
 
 interface FabricsViewProps {
+  initialStockFilter?:StockFilter;
   fabrics: Fabric[];
   shopSettings: ShopSettings;
   language: Language;
@@ -29,6 +32,7 @@ interface FabricsViewProps {
 }
 
 export const FabricsView: React.FC<FabricsViewProps> = ({
+  initialStockFilter='all',
   fabrics,
   shopSettings,
   language,
@@ -39,7 +43,7 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
 
   const local = (en:string, fa:string, ps:string) => language==='fa' ? fa : language==='ps' ? ps : en;
   const [searchTerm, setSearchTerm] = useState('');
-  const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'out_of_stock'>('all');
+  const [stockFilter, setStockFilter] = useState<StockFilter>(initialStockFilter);
   const [editingFabric, setEditingFabric] = useState<Fabric | null>(null);
   const [isAddingNew, setIsAddingNew] = useState(false);
 
@@ -72,11 +76,7 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
         textIncludes(fabric.notes, q)
       );
 
-      let matchesStock = true;
-      const stock = Number(fabric.stockMeters) || 0;
-      if (stockFilter === 'in_stock') matchesStock = stock > lowStockThreshold;
-      else if (stockFilter === 'low_stock') matchesStock = stock > 0 && stock <= lowStockThreshold;
-      else if (stockFilter === 'out_of_stock') matchesStock = stock <= 0;
+      const matchesStock = stockFilter==='all'||stockStatus(Number(fabric.stockMeters),lowStockThreshold)===stockFilter;
 
       return matchesSearch && matchesStock;
     });
@@ -163,6 +163,8 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
         </button>
       </div>
 
+      <StockAlerts language={language} fabrics={fabrics} active={stockFilter}
+        onSelect={(_,filter)=>{setStockFilter(filter);setSearchTerm('');}}/>
       <section className="orders-tools compact-tools" aria-label={t.filter}>
         <CompactFilters language={language} search={searchTerm} onSearch={setSearchTerm}
           placeholder={local('Fabric, code or color','تکه، کد یا رنگ','رخت، کوډ یا رنګ')}

@@ -1,11 +1,11 @@
 import { PeriodFilters, usePeriod } from '../components/PeriodFilters';
-import { shopFinances } from '../lib/finance';
-import { useState } from 'react';
+import { shopFinances, statementFinances } from '../lib/finance';
+import React, { useState } from 'react';
 import type { Expense, Language, Order, ProductSale } from '../types';
 import { translations } from '../translations/i18n';
 
-export default function Overview({ orders:allOrders, sales:allSales, expenses:allExpenses, language, currency }: {
-  orders: Order[]; sales: ProductSale[]; expenses: Expense[]; language: Language; currency: string;
+export default function Overview({ alerts, orders:allOrders, sales:allSales, expenses:allExpenses, language, currency }: {
+  alerts?: React.ReactNode; orders: Order[]; sales: ProductSale[]; expenses: Expense[]; language: Language; currency: string;
 }) {
   const t = translations[language];
   const local = (en:string, fa:string, ps:string) => language === 'en' ? en : language === 'fa' ? fa : ps;
@@ -17,7 +17,11 @@ export default function Overview({ orders:allOrders, sales:allSales, expenses:al
   const sales = allSales.filter(row=>period.includes(row.saleDate));
   const expenses = allExpenses.filter(row=>period.includes(row.date || row.createdAt));
   const money = (value:number) => value.toLocaleString(language === 'en' ? 'en' : language === 'fa' ? 'fa-AF-u-nu-latn' : 'ps-AF-u-nu-latn') + ' ' + currency;
-  const f = shopFinances(orders,sales,expenses);
+  const base = shopFinances(orders,sales,expenses);
+  const statement = statementFinances(allOrders,allSales,allExpenses,period.includes);
+  const adjustment = allSales.reduce((sum,s)=>sum+(s.itemReturns??[]).reduce((n,r)=>
+    n+(Number(period.includes(s.saleDate))-Number(period.includes(r.returnedAt)))*(r.value-(r.restock?s.purchasePrice*r.quantity:0)),0),0);
+  const f = {...base,...statement,totalShopNetProfit:base.totalShopNetProfit+adjustment};
   const pending = orders.filter(o=>o.status==='pending');
   const now = new Date();
   const today = [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
@@ -45,6 +49,7 @@ export default function Overview({ orders:allOrders, sales:allSales, expenses:al
   const current = Math.min(page,last);
   return <section className="shop-overview">
     <h1>{local('Overview','خلاصه','لنډیز')}</h1>
+    {alerts}
     <PeriodFilters language={language} period={period}/>
     {period.valid && <>
     <dl className="shop-statline">{metrics.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>

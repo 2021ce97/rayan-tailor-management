@@ -1,3 +1,6 @@
+import {DailyBackup} from './components/DailyBackup';
+import StockAlerts from './components/StockAlerts';
+import type {StockFilter} from './lib/stock';
 import { confirmRemoval } from './lib/confirmRemoval';
 import { listOrderDrafts, removeOrderDraft, type OrderDraft } from './lib/orderDrafts';
 import React, { lazy, Suspense, useState, useEffect, useMemo } from 'react';
@@ -271,7 +274,9 @@ export default function App() {
   };
 
   // Navigation Selection Handler (from Sidebar or Navbar)
+  const [inventoryFilter,setInventoryFilter]=useState<StockFilter>('all');
   const handleSelectNav = (tab: MainNavTab, subTab?: SettingsSubTab) => {
+    setInventoryFilter('all');
     setGlobalOrderSearch('');
     window.scrollTo(0,0);
     if (tab === 'new_order') {
@@ -407,6 +412,7 @@ export default function App() {
 
         {/* Main Content View Container */}
         <main className="rayan-workspace flex-1 min-w-0 w-full max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-3 sm:py-5">
+          <DailyBackup language={language} home={currentTab==='home'} onOpen={()=>handleSelectNav('settings','backup')}/>
           {databaseError && <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-amber-100 p-3 text-amber-950">
             <span className="min-w-0 break-words">{databaseError}</span>
             <button type="button" className="font-bold underline" onClick={() => window.location.reload()}>{draftText('Reconnect', 'اتصال دوباره', 'بیا نښلول')}</button>
@@ -430,7 +436,8 @@ export default function App() {
           </section>}
           <Suspense fallback={<div className="grid min-h-[45vh] place-items-center"><div className="h-9 w-9 animate-spin rounded-full border-4 border-stone-200 border-t-teal-600" /></div>}>
           {currentTab === 'home' && <ShopHome language={language} name={currentUser.name} onSelect={handleSelectNav} />}
-          {currentTab === 'overview' && <Overview orders={orders} sales={productSales} expenses={expenses} language={language} currency={currencySymbol}/>}
+          {currentTab === 'overview' && <Overview alerts={<StockAlerts language={language} products={products} fabrics={fabrics}
+            onSelect={(page,filter)=>{handleSelectNav(page);setInventoryFilter(filter);}}/>} orders={orders} sales={productSales} expenses={expenses} language={language} currency={currencySymbol}/>}
           {currentTab === 'delivery' && <Delivery orders={orders} language={language} currency={currencySymbol} onUpdated={refreshOrders} />}
           {currentTab === 'dashboard' && (
             <Dashboard
@@ -473,7 +480,7 @@ export default function App() {
           )}
 
           {currentTab === 'fabrics' && (
-            <FabricsView
+            <FabricsView initialStockFilter={inventoryFilter}
               fabrics={fabrics}
               shopSettings={shopSettings}
               language={language}
@@ -483,7 +490,7 @@ export default function App() {
           )}
 
           {currentTab === 'products' && (
-            <ProductsView
+            <ProductsView initialStockFilter={inventoryFilter}
               products={products}
               categories={productCategories}
               currencySymbol={currencySymbol}
@@ -497,7 +504,7 @@ export default function App() {
           )}
 
           {currentTab === 'sales_history' && (
-            <SalesHistoryView checkoutOwner={currentUser.email}
+            <SalesHistoryView onRefund={() => {setProductSales(storageService.getProductSales());setProducts(storageService.getProducts());}} checkoutOwner={currentUser.email}
               sales={productSales}
               products={products}
               categories={productCategories}
@@ -537,12 +544,12 @@ export default function App() {
               customers={customers}
               orders={orders}
               productSales={productSales}
-              measurementFields={measurementFields}
+              onPayment={() => { refreshOrders(); setProductSales(storageService.getProductSales()); }}
               shopSettings={shopSettings}
               language={language}
               selectedCustomerId={selectedCustomerId}
               onViewReceipt={handleViewReceipt}
-              onEditOrder={handleEditOrder}
+              
               onCustomerUpdated={() => setCustomers(storageService.getCustomers())}
             />
           )}
@@ -559,7 +566,6 @@ export default function App() {
               onCategoryUpdated={() => setDesignCategories(storageService.getDesignCategories())}
               onMeasurementFieldsUpdated={() => setMeasurementFields(storageService.getMeasurementFields())}
               onSettingsUpdated={() => setShopSettings(storageService.getShopSettings())}
-              onDatabaseRestored={reloadData}
             />
           )}
           </Suspense>

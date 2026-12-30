@@ -1,3 +1,4 @@
+import CashClosing from '../components/CashClosing';
 import { PeriodFilters, usePeriod } from '../components/PeriodFilters';
 import { useRef, useState } from 'react';
 import { CalendarDays, Printer } from 'lucide-react';
@@ -31,6 +32,7 @@ export function ReportsView({ orders, productSales, expenses = [], shopSettings,
   ];
   const { refunded } = totals;
   const amounts = [
+    ...(totals.returned ? [[local('Returns already deducted from sales','مرجوعی کسرشده از فروش','له پلور کم شوي توکي'), totals.returned]] : []),
     ...(refunded ? [[local('Refunds already deducted', 'بازپرداخت‌های کسرشده', 'مخکې کمې شوې بېرته ورکړې'), refunded]] : []),
     [t.totalExpenses, totals.totalShopExpenses],
     [local('Collected less expenses', 'دریافتی پس از مصارف', 'تر لګښتونو وروسته راټولې شوې پیسې'), totals.totalShopNetCash],
@@ -47,6 +49,7 @@ export function ReportsView({ orders, productSales, expenses = [], shopSettings,
         });
       }}><Printer size={16}/>{local('Print statement', 'چاپ صورت حساب', 'حساب چاپ کړئ')}</button>
     </div>
+    <CashClosing language={language} shopName={shopName} currency={currency} orders={orders} sales={productSales} expenses={expenses}/>
     <PeriodFilters language={language} period={period}/>
     {printError && <p role="alert">{local('Printing could not start.', 'چاپ آغاز نشد.', 'چاپ پیل نه شو.')}</p>}
     {valid && <div className="shop-statement" ref={statement}>

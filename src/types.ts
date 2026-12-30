@@ -91,7 +91,15 @@ export interface Product {
   updatedAt: string;
 }
 
+export interface ItemReturn {
+  id:string; quantity:number; reason:string; restock:boolean; returnedAt:string;
+  value:number; cash:number; paidBefore:number; totalBefore:number; staffId?:string;
+}
+
 export interface ProductSale {
+  itemReturns?: ItemReturn[];
+  deliveryPayments?: Order['deliveryPayments'];
+  refunds?: Order['refunds'];
   id: string;
   productId: string;
   productName: string;
@@ -169,7 +177,7 @@ export interface Order {
   specialInstructions?: string;
   cabinetSlot?: string;
   // Financials
-  deliveryPayments?: Array<{ id: string; amount: number; paidAt: string }>;
+  deliveryPayments?: Array<{ id: string; amount: number; paidAt: string; source?: "account" }>;
   refunds?: Array<{ id?: string; reason?: string; paidAfter?: number; amount: number; refundedAt: string; paidBefore: number; totalBefore?: number; totalAfter: number }>;
   totalAmount: number;
   paidAmount: number;

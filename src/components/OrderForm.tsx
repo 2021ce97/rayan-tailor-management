@@ -1308,7 +1308,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                 <input
                   type="number"
                   aria-label={t.paidAmount}
-                  min="0" step="any" readOnly={refundDue > 0} value={refundDue ? savedPaid : paidInput}
+                  min="0" step="any" readOnly={!!initialOrder || refundDue > 0} title={initialOrder ? local("Record payments in Business Accounts","پرداخت را در حساب‌های مالی ثبت کنید","ورکړه په مالي حسابونو کې ثبت کړئ") : undefined} value={refundDue ? savedPaid : paidInput}
                   onChange={e => setPaidInput(e.target.value === '' ? '' : e.target.valueAsNumber)}
                   className="w-full px-3.5 py-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-base font-mono font-black text-emerald-900 focus:bg-surface focus:border-emerald-600 outline-hidden"
                 />

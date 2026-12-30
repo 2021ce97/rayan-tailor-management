@@ -11,7 +11,7 @@ export function shopFinances(orders: readonly Order[], sales: readonly ProductSa
   const tailorProfit = tailorBilled - tailoringCost;
   const retailRevenue = sum(sales,s=>s.totalAmount);
   const retailCollected = sum(sales,s=>s.paidAmount ?? s.totalAmount);
-  const retailCost = sum(sales,s=>s.purchasePrice*s.quantity);
+  const retailCost = sum(sales,s=>s.purchasePrice*(s.quantity+(s.itemReturns??[]).reduce((n,r)=>n+(r.restock?0:r.quantity),0)));
   const retailProfit = sum(sales,s=>s.profit);
   const totalShopExpenses = sum(expenses,e=>e.amount);
   const totalShopCollected = tailorCollected + retailCollected;
@@ -51,12 +51,35 @@ export function statementFinances(orders: readonly Order[], sales: readonly Prod
       else if (delta) legacy = true;
     }
   }
-  const revenue = billed + cents(totals.retailRevenue);
-  const paid = collected + cents(totals.retailCollected);
+  let retailBilled = cents(totals.retailRevenue);
+  let returned = 0;
+  let retailCash = cents(totals.retailCollected);
+  for (const sale of sales) {
+    for (const r of sale.itemReturns ?? []) {
+      const posted = includes(r.returnedAt);
+      const delta = Number(includes(sale.saleDate))-Number(posted);
+      retailBilled += delta*cents(r.value);
+      retailCash += delta*cents(r.cash);
+      if (posted) {
+        returned += cents(r.value);
+        if (r.cash>0) { refunded += cents(r.cash); count++; }
+      }
+    }
+    for (const payment of sale.deliveryPayments ?? []) {
+      retailCash += (Number(includes(payment.paidAt)) - Number(includes(sale.saleDate))) * cents(payment.amount);
+    }
+    for (const r of sale.refunds ?? []) {
+      const posted = includes(r.refundedAt);
+      retailCash += (Number(includes(sale.saleDate)) - Number(posted)) * cents(r.amount);
+      if (posted) { refunded += cents(r.amount); count++; }
+    }
+  }
+  const revenue = billed + retailBilled;
+  const paid = collected + retailCash;
   return {
     tailoringCount: tailoring.length, retailCount: retail.length,
     tailorBilled: billed / 100, tailorCollected: collected / 100, tailorBalance: (billed - collected) / 100,
-    retailRevenue: totals.retailRevenue, retailCollected: totals.retailCollected,
+    returned: returned/100, retailRevenue: retailBilled/100, retailCollected: retailCash / 100,
     totalShopBilled: revenue / 100, totalShopCollected: paid / 100, totalShopBalance: (revenue - paid) / 100,
     totalShopExpenses: totals.totalShopExpenses, totalShopNetCash: (paid - cents(totals.totalShopExpenses)) / 100,
     refunded: refunded / 100, refundCount: count, legacy

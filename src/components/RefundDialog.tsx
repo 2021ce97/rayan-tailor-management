@@ -2,11 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Undo2, X } from 'lucide-react';
 import { storageService } from '../services/storage';
 import { localDay, refundPreview } from '../lib/refund';
-import type { Language, Order } from '../types';
+import type { Language } from '../types';
 import { translations } from '../translations/i18n';
 
 export function RefundDialog({order, language, currency, onClose, onUpdated}: {
-  order: Order; language: Language; currency: string; onClose: ()=>void; onUpdated: ()=>void;
+  order: import('../lib/refund').RefundBill; language: Language; currency: string; onClose: ()=>void; onUpdated: ()=>void;
 }) {
   const t = translations[language];
   const l = (en:string,fa:string,ps:string)=>language==='en'?en:language==='fa'?fa:ps;

@@ -1,3 +1,6 @@
+import {ReturnDialog,ReturnHistory} from '../components/ReturnDialog';
+import { RefundDialog } from '../components/RefundDialog';
+import { RefundHistory } from '../components/RefundHistory';
 import CompactFilters from '../components/CompactFilters';
 import { normalizeDigits } from '../lib/search';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
@@ -36,6 +39,7 @@ import {
 } from 'lucide-react';
 
 interface SalesHistoryViewProps {
+  onRefund: () => void;
   checkoutOwner: string;
   sales: ProductSale[];
   products: Product[];
@@ -57,7 +61,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
   shopSettings,
   currencySymbol: propCurrencySymbol,
   language,
-  onRecordSale, checkoutOwner,
+  onRecordSale, checkoutOwner, onRefund,
   onNavigateToProducts,
   initialProduct,
 }) => {
@@ -88,6 +92,8 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
   const [saleError, setSaleError] = useState<string | null>(null);
 
   // Receipt Modal State
+  const [returnSale,setReturnSale]=useState<ProductSale|null>(null);
+  const [refundSale,setRefundSale] = useState<ProductSale|null>(null);
   const [activeReceiptSale, setActiveReceiptSale] = useState<ProductSale | null>(null);
   const receiptPrintRef = useRef<HTMLDivElement>(null);
 
@@ -414,6 +420,8 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
 
   return (
     <div className="sales-history space-y-3 pb-16">
+      {returnSale && <ReturnDialog sale={returnSale} language={language} currency={currencySymbol} onUpdated={onRefund} onClose={()=>setReturnSale(null)} onReceipt={sale=>{setReturnSale(null);setActiveReceiptSale(sale)}}/>}
+      {refundSale && <RefundDialog order={{...refundSale, retail:true, customerName:refundSale.customerName || '', orderNumber:'SL-'+refundSale.id.slice(-6).toUpperCase(), orderDate:refundSale.saleDate,createdAt:refundSale.saleDate}} language={language} currency={currencySymbol} onClose={()=>setRefundSale(null)} onUpdated={onRefund}/>}
       {pendingSale && !isNewSaleModalOpen && <div role="status" className="ui-panel p-3">{pendingSale.productName} × {pendingSale.quantity} · {pendingSale.totalAmount} {currencySymbol}
         <button type="button" disabled={saving} onClick={()=>submitCheckout(pendingSale)}>{language==='en'?'Retry sale':language==='fa'?'تلاش دوباره':'بیا هڅه'}</button>{saleError && <p>{saleError}</p>}</div>}
       {/* 1. Header & Quick Actions */}
@@ -664,7 +672,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                   <div className="w-full lg:col-span-1 text-xs lg:text-center">
                     <span className="text-[10px] text-stone-400 inline-block lg:hidden me-2">{t.quantity || 'Qty'}:</span>
                     <span className="font-mono font-black text-sm text-ink bg-stone-100 px-2 py-0.5 rounded-md">
-                      {sale.quantity}
+                      {sale.quantity}{!!sale.itemReturns?.length && <small className="block text-amber-900">{local('Returned','مرجوعی','بېرته سپارل')} · {sale.itemReturns.reduce((n,r)=>n+r.quantity,0)}</small>}
                     </span>
                   </div>
 
@@ -696,9 +704,10 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={(e) => handleQuickPrint(sale, e)}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {sale.quantity>0 && <button type="button" className="rounded-lg bg-teal-100 px-2 py-2 text-xs font-bold text-teal-950" onClick={()=>setReturnSale(sale)}>{local('Return','مرجوعی','بېرته سپارل')}</button>}
+                      {sale.paidAmount>0 && sale.customerName?.trim() && <button type="button" className="rounded-lg bg-amber-100 px-2 py-2 text-xs font-bold text-amber-950" onClick={()=>setRefundSale(sale)}>{language==='fa'?'بازپرداخت':language==='ps'?'بېرته ورکړه':'Refund'}</button>}
+                      <button onClick={(e) => handleQuickPrint(sale, e)}
                         disabled={isPrintingReceipt && quickPrintSale?.id === sale.id}
                         title={language === 'fa' ? 'چاپ سریع رسید (مستقیم)' : language === 'ps' ? 'د بِل سملاسي چاپ' : 'Quick Print Receipt'}
                         className="flex items-center gap-1 px-2.5 py-1.5 bg-accent hover:bg-accent-hover text-white text-[11px] font-black rounded-lg transition cursor-pointer shadow-xs disabled:opacity-50 shrink-0"
@@ -1054,7 +1063,8 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                 </table>
               </div>
 
-              {/* Total Summary Table */}
+              <div className="text-xs text-black">{t.paidAmount} <bdi>{activeReceiptSale.paidAmount ?? activeReceiptSale.totalAmount} {currencySymbol}</bdi> · {t.balanceRemaining} <bdi>{activeReceiptSale.balanceAmount ?? 0} {currencySymbol}</bdi>
+              <ReturnHistory sale={activeReceiptSale} language={language} currency={currencySymbol}/><RefundHistory refunds={activeReceiptSale.refunds} language={language} currency={currencySymbol}/></div>
               <div className="border-2 border-stone-950 my-1.5 bg-white">
                 <div className="flex bg-stone-50">
                   <div className="w-1/2 p-1.5 border-r border-stone-950 flex items-center justify-between">
@@ -1207,7 +1217,8 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
               </table>
             </div>
 
-            {/* Total Summary Table */}
+            <div className="text-xs text-black">{t.paidAmount} <bdi>{quickPrintSale.paidAmount ?? quickPrintSale.totalAmount} {currencySymbol}</bdi> · {t.balanceRemaining} <bdi>{quickPrintSale.balanceAmount ?? 0} {currencySymbol}</bdi>
+              <ReturnHistory sale={quickPrintSale} language={language} currency={currencySymbol}/><RefundHistory refunds={quickPrintSale.refunds} language={language} currency={currencySymbol}/></div>
             <div className="border-2 border-stone-950 my-1.5 bg-white">
               <div className="flex bg-stone-50">
                 <div className="w-1/2 p-1.5 border-r border-stone-950 flex items-center justify-between">

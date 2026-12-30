@@ -1,0 +1,47 @@
+
+.account-sheet{min-width:0;background:white;color:#183852;border:1px solid #c1d3e2;border-radius:16px;padding:clamp(10px,2vw,24px);overflow-wrap:anywhere;font-size:14px}
+.account-sheet :is(header,footer,.account-event,article){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.account-sheet header{margin-bottom:14px}
+.account-sheet header .account-primary{margin-inline-start:auto}
+.account-sheet button{border:1px solid #b7cfde;border-radius:10px;color:#164062;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 11px;font-weight:700;background:#f1f7fa;cursor:pointer}
+.account-sheet button.account-primary{background:#09695e;color:white;border-color:#09695e}
+.account-sheet button:disabled{opacity:.55}
+.account-sheet h2,.account-sheet h3{font-weight:800;font-size:19px}
+.account-sheet h3{font-size:15px;margin-top:18px;background:#193f62;color:white;padding:8px 12px;border-radius:8px}
+.account-sheet small{display:block;color:#53697c;font-size:12px}
+.account-totals,.account-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.account-totals{margin:14px 0;font-size:13px}
+.account-totals div{padding:10px;border-radius:10px;background:#e4efff}
+.account-totals div:nth-child(2){background:#d6f5ea;color:#075646}
+.account-totals div:last-child{background:#fff0d9;color:#803700}
+.account-totals strong{display:block;font-size:clamp(14px,2vw,18px)}
+.account-sheet article,.account-event{padding:12px 4px;justify-content:space-between;border-bottom:1px solid #d6e2eb;break-inside:avoid}
+.account-sheet article>div:first-child,.account-event>div{flex:1;min-width:100px}
+.account-values{flex:2;min-width:min(100%,310px);font-weight:bold}
+.account-sheet dialog{margin:auto;border:0;border-radius:16px;padding:20px;width:min(400px,94vw);max-height:92dvh;color:#183852;background:white}
+.account-sheet dialog::backdrop{background:#102e48aa}
+.account-sheet form{display:grid;gap:14px}
+.account-sheet input{width:100%;padding:12px;border:1px solid #75a69e;border-radius:8px;font-size:18px;direction:ltr}
+.account-sheet [role=alert]{color:#8f2f11;background:#fff2dc;border-inline-start:4px solid #c24e13;padding:12px;border-radius:8px;font-weight:700}
+.account-sheet [role=status]{background:#e2f5ef;padding:10px}
+.account-print{display:none}
+@media(max-width:680px){
+.account-sheet article{display:grid;grid-template-columns:minmax(0,1fr)}
+.account-values{min-width:0;font-size:13px}
+.account-totals div{padding:7px}
+.account-sheet header{gap:4px}
+.account-sheet header button{padding:7px;font-size:12px}
+.account-sheet footer button{flex:1}
+}
+@media print{
+body:has(#receipt-modal-container) .account-sheet{display:none!important}
+body:has(.account-sheet):not(:has(#receipt-modal-container)) :is(body,div,main,section):has(.account-sheet)>*:not(:has(.account-sheet),.account-sheet,style,script){display:none!important}
+body:has(.account-sheet):not(:has(#receipt-modal-container))>*:not(:has(.account-sheet)){display:none!important}
+body:has(.account-sheet):not(:has(#receipt-modal-container)) :is(div,main,section):has(.account-sheet){display:block!important;overflow:visible!important;height:auto!important;max-height:none!important;margin:0!important;padding:0!important;transform:none!important}
+.account-sheet :is(header,footer,dialog,.account-private,[role=status],[role=alert]){display:none!important}
+.account-sheet{padding:0;border:none;font-size:10pt}
+.account-print{display:block;text-align:center;border-bottom:2px solid #193f62;padding:8px;margin-bottom:8px}
+.account-sheet h3{break-after:avoid;color:black;background:white;border-bottom:1px solid}
+.account-sheet article{display:flex;padding:5px}
+.account-sheet .account-values{min-width:0}
+}

@@ -6,7 +6,9 @@ export function localDay(value: string | Date = new Date()) {
   return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
 }
 
-export function refundPreview(order: Order, amount: number, date: string) {
+export type RefundBill = Pick<Order,'id'|'orderNumber'|'customerName'|'totalAmount'|'paidAmount'|'orderDate'|'createdAt'|'deliveryPayments'|'refunds'> & { retail?: boolean };
+
+export function refundPreview(order: RefundBill, amount: number, date: string) {
   const cents = Math.round(amount * 100);
   const paid = Math.round(order.paidAmount * 100);
   const start = localDay(order.orderDate || order.createdAt);
