@@ -498,6 +498,10 @@ export const OrderForm: React.FC<OrderFormProps> = ({
       setSaveError(language === 'en' ? 'Enter valid amounts. Paid cannot exceed the total.' : language === 'fa' ? 'مبلغ پرداختی نباید از مبلغ کل بیشتر باشد.' : 'ورکړه باید له ټول مبلغ څخه زیاته نه وي.');
       return;
     }
+    if (!isCustomerFabric && (!selectedFabric || !(Number(fabricMeters)>0))) {
+      setSaveError(local('Choose shop fabric and enter metres.','تکه دکان و مقدار متر را انتخاب کنید.','د دوکان رخت او متر وټاکئ.'));
+      return;
+    }
     setIsSaving(true);
     setSaveError('');
     try {
@@ -552,7 +556,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
         fabricId: isCustomerFabric ? undefined : selectedFabricId,
         fabricName: isCustomerFabric ? (fabricName || 'رخت از خود مشتری') : fabricName,
         fabricColor: fabricColor,
-        fabricMeters: isCustomerFabric ? undefined : Number(fabricMeters) || 0,
+        fabricMeters: Number(fabricMeters) || 0,
         isCustomerFabric: isCustomerFabric,
         measurements: savedItems[0].measurements,
         designSelections: savedItems[0].designSelections,
@@ -892,7 +896,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                     {language === 'fa' ? 'انتخاب رخت:' : language === 'ps' ? 'رخت وټاکئ' : 'Select Fabric from Dropdown:'}
                   </label>
                   <select
-                    value={selectedFabricId}
+                    required value={selectedFabricId}
                     onChange={e => {
                       const fab = fabricsList.find(f => f.id === e.target.value);
                       if (fab) {
@@ -940,7 +944,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                   </div>
                   <div className="text-end">
                     <span className="text-[10px] text-stone-500 block">{t.stockMeters}:</span>
-                    <span className={`font-mono font-black text-sm ${(selectedFabric?.stockMeters || 0) < 15 ? 'text-teal-700' : 'text-emerald-700'}`}>
+                    <span className="font-mono font-black text-sm text-teal-700">
                       {selectedFabric?.stockMeters} {t.meters}
                     </span>
                   </div>
@@ -967,8 +971,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                   </label>
                   <input
                     type="number"
-                    step="0.25"
-                    min="0.5"
+                    required step=".01" min=".01"
                     value={fabricMeters}
                     onChange={e => setFabricMeters(e.target.value === '' ? '' : e.target.valueAsNumber)}
                     className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs font-mono font-bold text-stone-900 focus:bg-surface focus:border-teal-600 outline-hidden"

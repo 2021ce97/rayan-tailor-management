@@ -1,3 +1,4 @@
+import {fabricProduct} from './lib/stock';
 import {DailyBackup} from './components/backup/DailyBackup';
 import StockAlerts from './components/shared/StockAlerts';
 import type {StockFilter} from './lib/stock';
@@ -205,6 +206,7 @@ export default function App() {
   };
 
   const refreshOrders = () => {
+    setFabrics(storageService.getFabrics());
     setOrders(storageService.getOrders());
     setCustomers(storageService.getCustomers());
   };
@@ -231,6 +233,7 @@ export default function App() {
     setPendingSaleProduct(null);
     setProductSales(storageService.getProductSales());
     setProducts(storageService.getProducts());
+    setFabrics(storageService.getFabrics());
     setCustomers(storageService.getCustomers());
     return saved;
   };
@@ -276,6 +279,7 @@ export default function App() {
   // Navigation Selection Handler (from Sidebar or Navbar)
   const [inventoryFilter,setInventoryFilter]=useState<StockFilter>('all');
   const handleSelectNav = (tab: MainNavTab, subTab?: SettingsSubTab) => {
+    setPendingSaleProduct(null);
     setInventoryFilter('all');
     setGlobalOrderSearch('');
     window.scrollTo(0,0);
@@ -417,8 +421,8 @@ export default function App() {
             <span className="min-w-0 break-words">{databaseError}</span>
             <button type="button" className="font-bold underline" onClick={() => window.location.reload()}>{draftText('Reconnect', 'اتصال دوباره', 'بیا نښلول')}</button>
           </div>}
-          {unfinished.length > 0 && <section className="unfinished-bills" key={draftRevision} aria-label={draftText('Unfinished bills', 'بل‌های ناتمام', 'نیمګړي بلونه')}>
-            <h2>{draftText('Unfinished bills', 'بل‌های ناتمام', 'نیمګړي بلونه')} <span>{unfinished.length}</span></h2>
+          {unfinished.length > 0 && <details className="unfinished-bills" key={draftRevision} aria-label={draftText('Unfinished bills', 'بل‌های ناتمام', 'نیمګړي بلونه')}>
+            <summary>{draftText('Unfinished bills', 'بل‌های ناتمام', 'نیمګړي بلونه')} <span>{unfinished.length}</span></summary>
             <ul>{unfinished.map(draft => <li key={draft.id}>
               <div><strong>{[draft.values.orderNumber, draft.values.customerName].filter(Boolean).join(' · ') || draftText('New order', 'سفارش جدید', 'نوی فرمایش')}</strong>
                 <small>{new Date(draft.updatedAt).toLocaleString()}</small></div>
@@ -433,16 +437,15 @@ export default function App() {
                 }
               }}>{draftText('Discard', 'حذف', 'حذف')}</button>
             </li>)}</ul>
-          </section>}
+          </details>}
           <Suspense fallback={<div className="grid min-h-[45vh] place-items-center"><div className="h-9 w-9 animate-spin rounded-full border-4 border-stone-200 border-t-teal-600" /></div>}>
           {currentTab === 'home' && <ShopHome language={language} name={currentUser.name} onSelect={handleSelectNav} />}
-          {currentTab === 'overview' && <Overview alerts={<StockAlerts language={language} products={products} fabrics={fabrics}
+          {currentTab === 'overview' && <Overview alerts={<StockAlerts language={language} products={products}
             onSelect={(page,filter)=>{handleSelectNav(page);setInventoryFilter(filter);}}/>} orders={orders} sales={productSales} expenses={expenses} language={language} currency={currencySymbol}/>}
           {currentTab === 'delivery' && <Delivery orders={orders} language={language} currency={currencySymbol} onUpdated={refreshOrders} />}
           {currentTab === 'dashboard' && (
             <Dashboard
               orders={orders}
-              productSales={productSales}
               globalSearchTerm={globalOrderSearch}
               shopSettings={shopSettings}
               language={language}
@@ -480,7 +483,7 @@ export default function App() {
           )}
 
           {currentTab === 'fabrics' && (
-            <FabricsView initialStockFilter={inventoryFilter}
+            <FabricsView onSale={f=>handleMakeProductSale(fabricProduct(f))}
               fabrics={fabrics}
               shopSettings={shopSettings}
               language={language}
@@ -490,7 +493,7 @@ export default function App() {
           )}
 
           {currentTab === 'products' && (
-            <ProductsView initialStockFilter={inventoryFilter}
+            <ProductsView onRestocked={reloadData} initialStockFilter={inventoryFilter}
               products={products}
               categories={productCategories}
               currencySymbol={currencySymbol}
@@ -504,9 +507,9 @@ export default function App() {
           )}
 
           {currentTab === 'sales_history' && (
-            <SalesHistoryView onRefund={() => {setProductSales(storageService.getProductSales());setProducts(storageService.getProducts());}} checkoutOwner={currentUser.email}
+            <SalesHistoryView onRefund={reloadData} checkoutOwner={currentUser.email}
               sales={productSales}
-              products={products}
+              products={[...fabrics.map(fabricProduct),...products]}
               categories={productCategories}
               customers={customers}
               shopSettings={shopSettings}

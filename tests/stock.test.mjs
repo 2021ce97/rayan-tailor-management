@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {stockWarnings,stockStatus} from '../src/lib/stock.ts';
-test('fabric warnings include the boundary, fractional metres and exhausted rolls',()=>{
-  const rows=[15,0,15.01,2.25,-1];
-  assert.deepEqual(stockWarnings(rows,n=>n,15),{low_stock:[2.25,15],out_of_stock:[0,-1]});
+test('same stock can trigger different per-product limits',()=>{
+ const rows=[{quantity:4,limit:4},{quantity:4,limit:2}];
+ assert.deepEqual(stockWarnings(rows,p=>p.quantity,p=>p.limit).low_stock,[rows[0]]);
 });
 test('retail stock alerts appear after sale and clear after restocking',()=>{
   const product={quantity:4};

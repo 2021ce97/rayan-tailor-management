@@ -135,6 +135,14 @@ function assertValidOrderNumber(order: Pick<Order, "orderNumber">) {
   }
 }
 
+// Do not overwrite a sale or restock posted while the edit form was open.
+async function updateInventory(table:'products'|'fabrics',row:Product|Fabric,previous:number){
+  const {data,error}=await supabase.from(table).update(toDatabaseRows(table,row)).eq('id',row.id)
+    .eq(table==='products'?'stock_quantity':'stock_meters',previous).select('id');
+  if(error)throw error;
+  if(data?.length!==1)throw Error('Stock changed. Reload before editing this item.');
+}
+
 export const storageService = {
   getUiPreferences: () => state.uiPreferences,
   async saveUiPreferences(value: UiPreferences) {
@@ -150,7 +158,9 @@ export const storageService = {
       id: value.id || `fab_${Date.now()}`,
       updatedAt: new Date().toISOString(),
     };
-    await upsert("fabrics", saved);
+    const previous=state.fabrics.find(f=>f.id===saved.id);
+    if(previous)await updateInventory('fabrics',saved,previous.stockMeters);
+    else await upsert('fabrics',saved);
     state.fabrics = replace(state.fabrics, saved);
     return saved;
   },
@@ -158,13 +168,18 @@ export const storageService = {
     await remove("fabrics", id);
     state.fabrics = state.fabrics.filter((row) => row.id !== id);
   },
-  async deductFabricStock(id: string, used: number) {
-    const row = this.getFabricById(id);
-    if (row)
-      await this.saveFabric({
-        ...row,
-        stockMeters: Math.max(0, row.stockMeters - used),
-      });
+  async restock(kind:'product'|'fabric',id:string,request:string,quantity:number,cost:number,note:string){
+    const {data,error}=await supabase.rpc('restock_inventory',{p_kind:kind,p_id:id,p_request:request,p_qty:quantity,p_cost:cost,p_note:note});
+    if(error || data?.id!==id) throw new Error(error?.message||'Unconfirmed restock');
+    if(kind==='fabric')state.fabrics=replace(state.fabrics,fromDatabaseRow('fabrics',data));
+    else state.products=replace(state.products,fromDatabaseRow('products',data));
+  },
+  async refreshFabric(ids:(string|undefined)[]){
+    const keys=ids.filter(Boolean);
+    if(!keys.length)return;
+    const {data,error}=await supabase.from('fabrics').select('*').in('id',keys);
+    if(error){window.dispatchEvent(new CustomEvent('supabase-error',{detail:error}));return}
+    for(const row of data)state.fabrics=replace(state.fabrics,fromDatabaseRow('fabrics',row));
   },
   getProducts: () => state.products,
   getProductById: (id: string) => state.products.find((row) => row.id === id),
@@ -183,7 +198,9 @@ export const storageService = {
       createdAt: value.createdAt || now,
       updatedAt: now,
     } as Product;
-    await upsert("products", saved);
+    const previous=state.products.find(p=>p.id===saved.id);
+    if(previous)await updateInventory('products',saved,previous.stockQuantity);
+    else await upsert('products',saved);
     state.products = replace(state.products, saved);
     return saved;
   },
@@ -260,7 +277,8 @@ export const storageService = {
     if(data?.sale?.id!==sale.id || !['saved','retry','conflict'].includes(data.result)) throw new Error('Unconfirmed return');
     const updated=fromDatabaseRow('product_sales',data.sale) as ProductSale;
     state.productSales=replace(state.productSales,updated);
-    if(data.product?.id) state.products=replace(state.products,fromDatabaseRow('products',data.product));
+    if(data.fabric?.id)state.fabrics=replace(state.fabrics,fromDatabaseRow('fabrics',data.fabric));
+    if(data.product?.id)state.products=replace(state.products,fromDatabaseRow('products',data.product));
     return {sale:updated,conflict:data.result==='conflict'};
   },
   async recordProductSale(value: ProductSale) {
@@ -270,7 +288,8 @@ export const storageService = {
     if (data?.sale?.id !== value.id) throw new Error("Missing sale confirmation");
     const sale = fromDatabaseRow("product_sales",data.sale) as ProductSale;
     state.productSales = replace(state.productSales,sale);
-    if(data.product?.id) state.products = replace(state.products,fromDatabaseRow("products",data.product));
+    if(data.fabric?.id)state.fabrics=replace(state.fabrics,fromDatabaseRow('fabrics',data.fabric));
+    if(data.product?.id)state.products=replace(state.products,fromDatabaseRow('products',data.product));
     if(data.customer?.id) state.customers = replace(state.customers,fromDatabaseRow("customers",data.customer));
     return sale;
   },
@@ -350,7 +369,20 @@ export const storageService = {
           }
           saved = fromDatabaseRow('orders', row);
         }
-      } else await upsert("orders", saved);
+      } else {
+        const payload=toDatabaseRows('orders',saved);
+        const {data,error}=await supabase.from('orders').upsert(payload,{onConflict:'id',ignoreDuplicates:true}).select('id');
+        if(error) throw error;
+        if(!data?.length){
+          const existing=await supabase.from('orders').select('*').eq('id',saved.id).single();
+          if(existing.error)throw existing.error;
+          const row=existing.data;
+          if(['customer_id','order_number','total_amount','paid_amount','fabric_id','fabric_meters'].some(k=>row[k]!==payload[k]))
+            throw Error('Bill already saved. Refresh and edit the existing order.');
+          saved=fromDatabaseRow('orders',row);
+        }
+      }
+      await this.refreshFabric([previous?.fabricId,saved.fabricId]);
     }
     state.orders = replace(state.orders, saved);
     return saved;
@@ -421,14 +453,9 @@ export const storageService = {
     state.orders = replace(state.orders, { ...current, status: 'delivered', deliveredDate, deliveryPayments, paidAmount, balanceAmount, paymentStatus });
     if (order.customerId) await this.recalculateCustomerStats(order.customerId);
   },
-  async saveOrderPaymentsAsync(values: Order[]) {
-    if (!values.length) return [];
-    await upsert("orders", values);
-    values.forEach((value) => state.orders = replace(state.orders, value));
-    return values;
-  },
   async deleteOrder(id: string) {
     await remove("orders", id);
+    await this.refreshFabric([state.orders.find(o=>o.id===id)?.fabricId]);
     state.orders = state.orders.filter((row) => row.id !== id);
   },
   async syncCustomerFromOrder(order: Order) {

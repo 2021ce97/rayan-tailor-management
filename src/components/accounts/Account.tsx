@@ -9,11 +9,11 @@ import './Account.css';
 
 interface Props {
   customer:Customer; orders:Order[]; sales:ProductSale[]; currency:string; settings:ShopSettings;
-  language:Language; onPayment:()=>void; onBack:()=>void; onEdit:()=>void;
+  language:Language; onPayment:()=>void;  onEdit:()=>void;
   onDelete? :()=>void; onReceipt:(order:Order)=>void;
 }
 
-export default function Account({customer, orders, sales, currency, settings, language, onPayment, onBack, onEdit, onDelete, onReceipt}:Props) {
+export default function Account({customer, orders, sales, currency, settings, language, onPayment,  onEdit, onDelete, onReceipt}:Props) {
   const t=translations[language];
   const l=(en:string,fa:string,ps:string)=>language==='en'?en:language==='fa'?fa:ps;
   const [selected,select]=useState<Bill|null>(null);
@@ -25,7 +25,17 @@ export default function Account({customer, orders, sales, currency, settings, la
   const [error,setError]=useState('');
   const lock=React.useRef(false);
   const dialog=React.useRef<HTMLDialogElement>(null);
-  React.useEffect(()=>{ if(selected) dialog.current?.showModal(); },[selected]);
+ React.useEffect(()=>{ if(selected&&!dialog.current?.open) dialog.current?.showModal(); },[selected]);
+ const [expanded,setExpanded]=useState(false);
+ const target=React.useRef<HTMLElement>(null);
+ const print=()=>{
+   const sheet=target.current;
+   if(!sheet)return;
+   document.querySelectorAll('.printing-account').forEach(el=>el.classList.remove('printing-account'));
+   sheet.classList.add('printing-account');
+   window.addEventListener('afterprint',()=>sheet.classList.remove('printing-account'),{once:true});
+   window.print();
+ };
   const bills:Bill[]=[...orders,...sales].sort((a,b)=>due(b)-due(a)||billDate(b).localeCompare(billDate(a)));
   const total=bills.reduce((sum,b)=>sum+cents(b.totalAmount),0);
   const outstanding=bills.reduce((sum,b)=>sum+due(b),0);
@@ -61,23 +71,27 @@ export default function Account({customer, orders, sales, currency, settings, la
         l('Payment unconfirmed. Reconnect and retry here.','پرداخت تأیید نشد. وصل شوید و دوباره تلاش کنید.','ورکړه تایید نه شوه. بیا وصل شئ او هڅه وکړئ.'));
     } finally {lock.current=false;setBusy(false);}
   }
-  return <section className="account-sheet lg:col-span-12" dir={language==='en'?'ltr':'rtl'}>
+ return <section ref={target} className="account-sheet" dir={language==='en'?'ltr':'rtl'}>
+  <div className="account-row">
+    <div><h2>{customer.name}</h2><bdi dir="ltr">{customer.phone}</bdi> {customer.address}</div>
+    <div className="account-totals">{[t.totalAmount,t.paidAmount,t.balanceRemaining].map((title,i)=>
+      <div key={title}>{title}<strong>{money([total,total-outstanding,outstanding][i])}</strong></div>)}</div>
     <header>
-      <button aria-label={l('Back','بازگشت','شاته')} onClick={onBack}><ArrowLeft size={18} className="rtl:rotate-180"/></button>
+      {outstanding>0&&<button className="account-primary" onClick={()=>{setRequest(null);setAmount('');setError('');setMessage('');select(bills[0])}}><Wallet size={16}/>{receive}</button>}
+      <button aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{l('Bills','بل‌ها','بلونه')} · {bills.length}</button>
       <button onClick={onEdit} aria-label={t.edit}><Edit3 size={17}/></button>
       {onDelete && <button onClick={onDelete} aria-label={l('Delete','حذف','ړنګول')}><Trash2 size={17}/></button>}
-      <button className="account-primary" onClick={()=>window.print()}><Printer size={16}/>{l('Print statement','چاپ صورت حساب','حساب چاپ کړئ')}</button>
+      <button title={l('Print statement','چاپ صورت حساب','حساب چاپ کړئ')} aria-label={l('Print statement','چاپ صورت حساب','حساب چاپ کړئ')} onClick={print}><Printer size={17}/></button>
     </header>
+  </div>
     <div className="account-print">
       <strong>{l(settings.shopNameEn,settings.shopNameFa,settings.shopNamePs)||settings.shopNameEn}</strong>
       <p>{l(settings.addressEn,settings.addressFa,settings.addressPs)||settings.addressEn} · <bdi>{settings.phone1}</bdi> <bdi>{settings.phone2}</bdi></p>
       {l('Customer statement','صورت حساب مشتری','د پېرودونکي حساب')} · <bdi>{localDay()}</bdi>
     </div>
-    <h2>{customer.name}</h2><p><bdi dir="ltr">{customer.phone}</bdi> {customer.address}</p>
     {customer.notes && <p className="account-private">{customer.notes}</p>}
-    <div className="account-totals">{[t.totalAmount,t.paidAmount,t.balanceRemaining].map((title,i)=>
-      <div key={title}>{title}<strong>{money([total,total-outstanding,outstanding][i])}</strong></div>)}</div>
     {message && <p role={conflict ? "alert" : "status"}>{message}</p>}
+  <div className={expanded?'ledger-detail':'ledger-detail folded'}>
     <h3>{l('Bills','بل‌ها','بلونه')} · {bills.length}</h3>
     {bills.map(b=><article key={('saleDate' in b?'sale':'order')+b.id}>
       <div><strong>{label(b)}</strong><small><bdi>{localDay(billDate(b))}</bdi></small></div>
@@ -94,10 +108,15 @@ export default function Account({customer, orders, sales, currency, settings, la
       <div>{names[kind]}{'credit' in detail && <small>× {String(detail.quantity)} · {t.totalAmount} {money(cents(Number(detail.credit)))}</small>}<small><bdi>{localDay(date)}</bdi> · {label(b)}</small>{reason && <small className="account-private">{reason}</small>}</div>
       <strong className={value<0?'text-red-800':'text-teal-800'}>{money(value)}</strong>
     </div>)}
+  </div>
     {selected && <dialog ref={dialog} onCancel={e=>{if(busy)e.preventDefault();else select(null);}}>
       <form onSubmit={submit}>
         <h2>{receive}</h2>
-        <p>{customer.name} · {label(selected)}</p>
+      <p>{customer.name} · {label(selected)}</p>
+      {bills.filter(b=>due(b)>0).length>1&&<label>{l('Bill','بل','بل')}
+        <select className="w-full p-2 border rounded-lg" disabled={!!request} value={bills.indexOf(selected)} onChange={e=>{select(bills[Number(e.target.value)]);setAmount('');setError('')}}>
+          {bills.map((b,i)=>due(b)>0&&<option key={i} value={i}>{billNumber(b)} · {due(b)/100} {currency}</option>)}
+        </select></label>}
         <p>{t.balanceRemaining} <strong>{money(due(selected))}</strong></p>
         <label>{t.paidAmount} ({currency})<input autoFocus required type="number" inputMode="decimal" min="0.01" step="0.01" max={due(selected)/100}
           readOnly={!!request} value={amount} onChange={e=>setAmount(e.target.value)}/></label>

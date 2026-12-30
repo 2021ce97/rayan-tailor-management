@@ -55,7 +55,7 @@ export function toDatabaseRow(table: string, row: any): any {
       description: row.description || null, ...commonDates,
     },
     product_sales: {
-      id: row.id, product_id: row.productId, product_name: row.productName, category: row.category,
+      id: row.id, product_id: row.fabricId ? null : row.productId, fabric_id:row.fabricId || null, product_name: row.productName, category: row.category,
       quantity: row.quantity, purchase_price: row.purchasePrice ?? 0, selling_price: row.sellingPrice ?? 0,
       total_amount: row.totalAmount ?? 0, paid_amount: row.paidAmount ?? 0,
       balance_amount: row.balanceAmount ?? 0, payment_status: row.paymentStatus || 'paid', profit: row.profit ?? 0,

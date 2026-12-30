@@ -471,8 +471,8 @@ body:lang(fa), body:lang(ps), .rayan-tracking:is(:lang(fa),:lang(ps)) { font-fam
 #order-design textarea { display: block; }
 
 .unfinished-bills { margin-bottom: 1rem; border: 1px solid #edb25a; border-radius: .9rem; background: #fff2d7; color: #5a3008; padding: .85rem; }
-.unfinished-bills h2 { font-weight: 850; margin-bottom: .45rem; }
-.unfinished-bills h2 span { background: #783e0a; color: white; border-radius: .5rem; padding: .1rem .45rem; margin-inline-start: .3rem; }
+.unfinished-bills summary { font-weight: 850; margin-bottom: .45rem; }
+.unfinished-bills summary span { background: #783e0a; color: white; border-radius: .5rem; padding: .1rem .45rem; margin-inline-start: .3rem; }
 .unfinished-bills li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .45rem 0; border-top: 1px solid #e9c68b; }
 .unfinished-bills li div { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
 .unfinished-bills small { display: block; }
@@ -1079,3 +1079,18 @@ dialog.garment-editor .bill-history header {position:static;background:white;fle
   .refund-summary { padding:.45rem .6rem; }
   .refund-body footer { position:sticky; bottom:0; background:white; padding-block:.2rem; }
 }
+
+.unfinished-bills summary{cursor:pointer}
+.unfinished-bills ul{max-height:min(42dvh,22rem);overflow:auto;overscroll-behavior:contain}
+.stock-dialog{margin:auto;width:min(94vw,420px);max-height:90dvh;overflow:auto;border:0;border-radius:18px;padding:0;background:white;color:#153957}
+.stock-dialog::backdrop{background:#10263c99}
+.stock-dialog header{background:linear-gradient(110deg,#17385b,#087768);color:white;padding:18px;overflow-wrap:anywhere}
+.stock-dialog fieldset,.stock-dialog footer{display:grid;gap:12px;padding:16px;min-width:0}
+.stock-dialog input{width:100%;border:1px solid #bbcedd;border-radius:10px;padding:10px;background:#f1f7fb}
+.stock-dialog output,.stock-dialog [role=alert]{display:block;padding:10px 16px;background:#fff0da;color:#80410b}
+.stock-dialog footer{grid-template-columns:1fr 1fr}
+.stock-dialog button{min-height:44px;border-radius:10px;background:#e8eff5;font-weight:700}
+.stock-dialog button:last-child{background:#087768;color:white}
+.shop-form.inventory-form{background:linear-gradient(155deg,#eff7ff,#eefff8)}
+.shop-form.inventory-form input,.shop-form.inventory-form select,.shop-form.inventory-form textarea{background:white;border-color:#a2c8d1}
+.shop-form.inventory-form label{color:#12536a}

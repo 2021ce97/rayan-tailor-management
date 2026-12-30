@@ -137,4 +137,8 @@ alter table rayan_recovery.orders add column refunds jsonb not null default '[]'
 alter table rayan_recovery.orders add column delivery_payments jsonb not null default '[]'::jsonb;
 alter table rayan_recovery.product_sales add column refunds jsonb not null default '[]'::jsonb;
 alter table rayan_recovery.product_sales add column delivery_payments jsonb not null default '[]'::jsonb;
-alter table rayan_recovery.product_sales add column item_returns jsonb not null default '[]'::jsonb;`;
+alter table rayan_recovery.product_sales add column item_returns jsonb not null default '[]'::jsonb;
+alter table rayan_recovery.product_sales alter column quantity type numeric, add column fabric_id text references rayan_recovery.fabrics(id);
+alter table rayan_recovery.fabrics add column restocks jsonb not null default '[]';
+alter table rayan_recovery.products add column restocks jsonb not null default '[]';
+alter table rayan_recovery.orders add column allocated_meters numeric not null default 0;`;

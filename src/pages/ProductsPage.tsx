@@ -1,3 +1,4 @@
+import Restock from '../components/shared/Restock';
 import StockAlerts from '../components/shared/StockAlerts';
 import {stockStatus,type StockFilter} from '../lib/stock';
 import CompactFilters from '../components/shared/CompactFilters';
@@ -33,6 +34,7 @@ import {
 } from 'lucide-react';
 
 interface ProductsViewProps {
+  onRestocked:()=>void;
   initialStockFilter?:StockFilter;
   products: Product[];
   categories: ProductCategory[];
@@ -46,6 +48,7 @@ interface ProductsViewProps {
 }
 
 export const ProductsView: React.FC<ProductsViewProps> = ({
+  onRestocked,
   initialStockFilter='all',
   products,
   categories,
@@ -79,7 +82,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     brand: '',
     sku: '',
     purchasePrice: '' as number | '',
-    stockQuantity: '' as number | '',
+      lowStockThreshold:'' as number|'',stockQuantity:'' as number|'',
     description: '',
     imageUrl: ''
   });
@@ -88,7 +91,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [isAddingCategory, setIsAddingCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
 
-  const lowStockCount = products.filter(({ stockQuantity }) => stockQuantity > 0 && stockQuantity <= lowStockThreshold).length;
+  const lowStockCount=products.filter(p=>p.stockQuantity>0&&p.stockQuantity<=(p.lowStockThreshold??lowStockThreshold)).length;
 
   // Filtered products
   const filteredProducts = useMemo(() => {
@@ -101,7 +104,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
       const matchesCat = selectedCategory === 'all' || searchText(p.category) === searchText(selectedCategory);
 
-      const matchesStock = stockFilter==='all'||stockStatus(Number(p.stockQuantity),lowStockThreshold)===stockFilter;
+      const matchesStock = stockFilter==='all'||stockStatus(Number(p.stockQuantity),p.lowStockThreshold??lowStockThreshold)===stockFilter;
 
       return matchesSearch && matchesCat && matchesStock;
     });
@@ -117,7 +120,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       brand: '',
       sku: randomSku,
       purchasePrice: '' as number | '',
-      stockQuantity: '' as number | '',
+      lowStockThreshold:'' as number|'',stockQuantity:'' as number|'',
       description: '',
       imageUrl: ''
     });
@@ -133,6 +136,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       brand: prod.brand || '',
       sku: prod.sku || '',
       purchasePrice: prod.purchasePrice || '',
+      lowStockThreshold:prod.lowStockThreshold??'',
       stockQuantity: prod.stockQuantity || '',
       description: prod.description || '',
       imageUrl: prod.imageUrl || ''
@@ -144,6 +148,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name.trim()) return;
+    try {
 
     if (editingProduct) {
       await onUpdateProduct({
@@ -153,6 +158,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         brand: formData.brand.trim() || undefined,
         sku: formData.sku.trim() || undefined,
         purchasePrice: Number(formData.purchasePrice) || 0,
+        lowStockThreshold:formData.lowStockThreshold===''?lowStockThreshold:Number(formData.lowStockThreshold),
         stockQuantity: Number(formData.stockQuantity) || 0,
         description: formData.description.trim() || undefined,
         imageUrl: formData.imageUrl.trim() || undefined,
@@ -165,6 +171,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         brand: formData.brand.trim() || undefined,
         sku: formData.sku.trim() || undefined,
         purchasePrice: Number(formData.purchasePrice) || 0,
+        lowStockThreshold:formData.lowStockThreshold===''?lowStockThreshold:Number(formData.lowStockThreshold),
         stockQuantity: Number(formData.stockQuantity) || 0,
         description: formData.description.trim() || undefined,
         imageUrl: formData.imageUrl.trim() || undefined
@@ -172,6 +179,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     }
 
     setIsAddModalOpen(false);
+    }catch(error){alert(error instanceof Error?error.message:String(error))}
     setEditingProduct(null);
   };
 
@@ -198,20 +206,11 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     setIsAddingCategory(false);
   };
 
-  const handleRestock = async (product: Product) => {
-    const label = language === 'fa' ? 'تعداد برای افزایش موجودی' : language === 'ps' ? 'د موجودۍ زیاتولو لپاره تعداد' : 'Units to add to stock';
-    const amount = Number(window.prompt(label));
-    if (Number.isFinite(amount) && amount > 0) {
-      await onUpdateProduct({
-        ...product,
-        stockQuantity: (Number(product.stockQuantity) || 0) + amount,
-        updatedAt: new Date().toISOString(),
-      });
-    }
-  };
+  const [restock,handleRestock]=useState<Product|null>(null);
 
   return (
     <div className="space-y-6 pb-12">
+      {restock&&<Restock item={restock} language={language} onClose={()=>handleRestock(null)} onSaved={onRestocked}/>}
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -336,7 +335,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               {/* Individual Product Rows */}
               {filteredProducts.map(product => {
                 const stock = Number(product.stockQuantity) || 0;
-                const isLow = stock > 0 && stock <= lowStockThreshold;
+                const isLow = stock > 0 && stock <= (product.lowStockThreshold??lowStockThreshold);
                 const isOut = stock <= 0;
 
                 return (
@@ -403,7 +402,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                         {isLow ? (
                           <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-teal-500 text-white border border-teal-600 shadow-xs animate-pulse">
                             <AlertTriangle className="w-3 h-3" />
-                            <span>{t.lowStockAlert || (language === 'fa' ? 'کمبود موجودی' : 'Low Stock')} (&le;{lowStockThreshold})</span>
+                            <span>{t.lowStockAlert || (language === 'fa' ? 'کمبود موجودی' : 'Low Stock')} (&le;{product.lowStockThreshold??lowStockThreshold})</span>
                           </span>
                         ) : (
                           <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
@@ -416,25 +415,6 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                         )}
                       </div>
 
-                      {/* Quick stock +/- */}
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => onUpdateProduct({ ...product, stockQuantity: Math.max(0, stock - 1) })}
-                          className="px-1.5 py-0.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded text-[10px] font-mono font-bold cursor-pointer"
-                          title="-1"
-                        >
-                          -1
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onUpdateProduct({ ...product, stockQuantity: stock + 1 })}
-                          className="px-1.5 py-0.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded text-[10px] font-mono font-bold cursor-pointer"
-                          title="+1"
-                        >
-                          +1
-                        </button>
-                      </div>
                     </div>
 
                     {/* 5. Row Actions (Sell / Edit / Delete) */}
@@ -453,7 +433,6 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                         <span>{t.sellProduct}</span>
                       </button>
 
-                      {(isLow || isOut) && (
                         <button
                           type="button"
                           onClick={() => handleRestock(product)}
@@ -462,7 +441,6 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                           <Package className="w-3.5 h-3.5" />
                           <span>{language === 'fa' ? 'افزایش موجودی' : language === 'ps' ? 'موجودي زیاته کړئ' : 'Restock'}</span>
                         </button>
-                      )}
 
                       <div className="flex items-center gap-1 ms-auto lg:ms-0">
                         <button
@@ -518,7 +496,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSaveProduct} className="shop-form shop-form--product p-4 sm:p-6 space-y-4 overflow-y-auto">
+            <form onSubmit={handleSaveProduct} className="shop-form inventory-form shop-form--product p-4 sm:p-6 space-y-4 overflow-y-auto">
               {/* Product Name */}
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1">
@@ -565,7 +543,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                     type="number"
                     required
                     min="0"
-                    step="any"
+                    step=".01"
                     value={formData.purchasePrice}
                     onChange={e => {
                       const val = e.target.value;
@@ -589,7 +567,10 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                   />
                 </div>
               </div>
-
+            <label className="block rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-900">
+              {local('Low stock alert level (boxes)','حد هشدار موجودی (بکس)','د کمې موجودۍ د خبرتیا کچه (بکس)')}
+              <input type="number" className="w-full rounded-lg bg-white p-2" min="0" step="1" placeholder={String(lowStockThreshold)} value={formData.lowStockThreshold} onChange={e=>setFormData({...formData,lowStockThreshold:e.target.value===''?'':e.target.valueAsNumber})}/>
+            </label>
               <details className="form-details">
                 <summary>{t.optional} · {t.description}</summary>
                 <div>

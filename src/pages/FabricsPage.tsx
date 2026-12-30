@@ -1,4 +1,5 @@
-import StockAlerts from '../components/shared/StockAlerts';
+import Restock from '../components/shared/Restock';
+
 import {stockStatus,type StockFilter} from '../lib/stock';
 import CompactFilters from '../components/shared/CompactFilters';
 import { confirmRemoval } from '../lib/confirmRemoval';
@@ -23,7 +24,7 @@ import {
 } from 'lucide-react';
 
 interface FabricsViewProps {
-  initialStockFilter?:StockFilter;
+  onSale:(fabric:Fabric)=>void;
   fabrics: Fabric[];
   shopSettings: ShopSettings;
   language: Language;
@@ -32,7 +33,7 @@ interface FabricsViewProps {
 }
 
 export const FabricsView: React.FC<FabricsViewProps> = ({
-  initialStockFilter='all',
+  onSale,
   fabrics,
   shopSettings,
   language,
@@ -43,11 +44,11 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
 
   const local = (en:string, fa:string, ps:string) => language==='fa' ? fa : language==='ps' ? ps : en;
   const [searchTerm, setSearchTerm] = useState('');
-  const [stockFilter, setStockFilter] = useState<StockFilter>(initialStockFilter);
+  const [restock,setRestock]=useState<Fabric|null>(null);
+  const [stockFilter,setStockFilter]=useState<StockFilter>('all');
   const [editingFabric, setEditingFabric] = useState<Fabric | null>(null);
   const [isAddingNew, setIsAddingNew] = useState(false);
 
-  const lowStockThreshold = storageService.getUiPreferences().fabricLowStockThreshold;
 
   // Form fields
   const [formName, setFormName] = useState('');
@@ -76,13 +77,12 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
         textIncludes(fabric.notes, q)
       );
 
-      const matchesStock = stockFilter==='all'||stockStatus(Number(fabric.stockMeters),lowStockThreshold)===stockFilter;
+      const matchesStock = stockFilter==='all'||stockStatus(Number(fabric.stockMeters),0)===stockFilter;
 
       return matchesSearch && matchesStock;
     });
-  }, [fabrics, searchTerm, stockFilter, lowStockThreshold]);
+  }, [fabrics, searchTerm, stockFilter]);
 
-  const lowStockCount = fabrics.filter(({ stockMeters }) => stockMeters > 0 && stockMeters <= lowStockThreshold).length;
 
   const openAddModal = () => {
     const nextNum = (fabrics.length + 1).toString().padStart(3, '0');
@@ -114,6 +114,7 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
     if (!formName.trim()) return;
 
     const fabricToSave: Fabric = {
+      ...editingFabric,
       id: editingFabric ? editingFabric.id : `fab_${Date.now()}`,
       name: formName.trim(),
       code: formCode.trim() || `FAB-${Date.now().toString().slice(-4)}`,
@@ -141,6 +142,7 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-200">
+      {restock&&<Restock item={restock} language={language} onClose={()=>setRestock(null)} onSaved={onFabricUpdated}/>}
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 bg-surface p-5 rounded-2xl border border-line shadow-xs">
         <div className="flex items-center gap-3">
@@ -163,8 +165,6 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
         </button>
       </div>
 
-      <StockAlerts language={language} fabrics={fabrics} active={stockFilter}
-        onSelect={(_,filter)=>{setStockFilter(filter);setSearchTerm('');}}/>
       <section className="orders-tools compact-tools" aria-label={t.filter}>
         <CompactFilters language={language} search={searchTerm} onSearch={setSearchTerm}
           placeholder={local('Fabric, code or color','تکه، کد یا رنگ','رخت، کوډ یا رنګ')}
@@ -175,7 +175,6 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
             <select value={stockFilter} onChange={e=>setStockFilter(e.target.value as typeof stockFilter)}>
               <option value="all">{t.all} ({fabrics.length})</option>
               <option value="in_stock">{t.inStock}</option>
-              <option value="low_stock">{t.lowStock} ({lowStockCount})</option>
               <option value="out_of_stock">{t.outOfStock}</option>
             </select>
           </label>
@@ -228,16 +227,13 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
           {/* Individual Fabric Rows */}
           {filteredFabrics.map(fabric => {
             const stock = Number(fabric.stockMeters) || 0;
-            const isLow = stock > 0 && stock <= lowStockThreshold;
             const isOut = stock <= 0;
 
             return (
               <div
                 key={fabric.id}
                 id={`fabric-row-${fabric.id}`}
-                className={`ui-list-row p-4 lg:px-5 lg:py-3.5 hover:bg-stone-50/70 transition-colors flex flex-col lg:grid lg:grid-cols-12 gap-3 items-start lg:items-center ${
-                  isLow ? 'bg-teal-50/30' : ''
-                }`}
+                className={`ui-list-row p-4 lg:px-5 lg:py-3.5 hover:bg-stone-50/70 transition-colors flex flex-col lg:grid lg:grid-cols-12 gap-3 items-start lg:items-center `}
               >
                 {/* 1. Code & Name */}
                 <div className="w-full lg:col-span-2 flex items-center gap-2.5">
@@ -274,12 +270,6 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
                       <span className="font-mono font-black text-ink text-sm">
                         {stock} <span className="text-xs font-normal text-stone-700">{t.meters}</span>
                       </span>
-                      {isLow ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-teal-500 text-white border border-teal-600 shadow-xs">
-                          <AlertTriangle className="w-3 h-3" />
-                          <span>{t.lowStockAlert || (language === 'fa' ? 'کمبود موجودی' : 'Low Stock')} (&le;{lowStockThreshold}{t.meters})</span>
-                        </span>
-                      ) : (
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                           isOut 
                             ? 'bg-rose-100 text-rose-800' 
@@ -287,7 +277,6 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
                         }`}>
                           {isOut ? t.outOfStock : t.inStock}
                         </span>
-                      )}
                     </div>
 
                   </div>
@@ -302,6 +291,8 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
 
                 {/* 5. Row Actions */}
                 <div className="w-full lg:col-span-3 row-action-group flex flex-wrap items-center justify-between lg:justify-end gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-stone-100">
+                  <button type="button" className="ui-button ui-button--secondary" onClick={()=>setRestock(fabric)}>{local('Restock','افزایش موجودی','موجودي زیاتول')}</button>
+                  <button type="button" className="ui-button ui-button--primary" disabled={isOut} onClick={()=>onSale(fabric)}>{local('Sell','فروش','پلور')}</button>
                   {onSelectFabricForOrder && !isOut && <button type="button"
                     className="ui-button ui-button--primary rounded-lg px-3 py-2 font-bold text-xs"
                     onClick={() => onSelectFabricForOrder(fabric)}>{t.newOrder}</button>}
@@ -351,7 +342,7 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
             </div>
 
             {/* Modal Body / Form */}
-            <form onSubmit={handleSave} className="shop-form p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
+            <form onSubmit={handleSave} className="shop-form inventory-form p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1">
                   {t.fabricName} <span className="text-rose-500">*</span>
@@ -415,7 +406,7 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
                   <input
                     type="number"
                     min="0"
-                    step="0.5"
+                    step=".01"
                     value={formStock}
                     onChange={e => setFormStock(e.target.value === '' ? '' : e.target.valueAsNumber)}
                     className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-mono font-bold focus:outline-hidden focus:ring-2 focus:ring-accent focus:bg-surface"
@@ -424,12 +415,12 @@ export const FabricsView: React.FC<FabricsViewProps> = ({
 
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1">
-                    {t.pricePerMeter} ({currencySymbol})
+                    {local('Purchase price / m','قیمت خرید فی متر','د پېر بیه / متر')} ({currencySymbol})
                   </label>
                   <input
                     type="number"
                     min="0"
-                    step="10"
+                    step=".01"
                     value={formPrice}
                     onChange={e => setFormPrice(e.target.value === '' ? '' : e.target.valueAsNumber)}
                     className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-mono font-bold focus:outline-hidden focus:ring-2 focus:ring-accent focus:bg-surface"

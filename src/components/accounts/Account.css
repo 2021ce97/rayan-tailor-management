@@ -45,3 +45,16 @@ body:has(.account-sheet):not(:has(#receipt-modal-container)) :is(div,main,sectio
 .account-sheet article{display:flex;padding:5px}
 .account-sheet .account-values{min-width:0}
 }
+
+.customer-ledger{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.customer-ledger .account-sheet{padding:10px;border-inline-start:4px solid #087768}
+.account-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,1.7fr) auto;align-items:center;gap:10px}
+.account-row header,.account-row .account-totals{margin:0}
+.account-row header{gap:4px}
+.account-row header button{font-size:12px;padding:7px}
+.account-row h2{font-size:16px}
+.account-row .account-totals strong{font-size:14px}
+.account-row .account-totals div{padding:8px;font-size:12px}
+@media screen{.ledger-detail.folded{display:none}}
+@media(max-width:1000px){.account-row{grid-template-columns:minmax(0,1fr)}.account-row header .account-primary{margin:0}.account-row header button{flex:auto}}
+@media print{.customer-ledger .account-sheet:not(.printing-account){display:none!important}.account-row{display:block}.customer-ledger .printing-account{border:none}.account-row .account-totals{margin:10px 0}}

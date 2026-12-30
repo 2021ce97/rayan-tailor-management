@@ -76,6 +76,7 @@ export interface ProductCategory {
 }
 
 export interface Product {
+  fabricId?:string;
   id: string;
   name: string;
   category: string; // e.g. "Shoes", "Watches", "Perfume"
@@ -97,6 +98,7 @@ export interface ItemReturn {
 }
 
 export interface ProductSale {
+  fabricId?:string;
   itemReturns?: ItemReturn[];
   deliveryPayments?: Order['deliveryPayments'];
   refunds?: Order['refunds'];
@@ -258,4 +260,3 @@ export interface Expense {
   createdAt?: string;
   updatedAt?: string;
 }
-

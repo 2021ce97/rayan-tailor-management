@@ -17,7 +17,7 @@ export function ReturnHistory({sale,language,currency}:Props){
     <p>{l('Original sale','فروش اصلی','اصلي پلور')} · {sale.quantity+sale.itemReturns.reduce((n,r)=>n+r.quantity,0)} × {sale.sellingPrice} = {sale.itemReturns[0].totalBefore} {currency}</p>
     {sale.itemReturns.map(r=><div key={r.id} className="break-inside-avoid border-t py-1">
       <bdi>{localDay(r.returnedAt)} · RT-{r.id.slice(-8)}</bdi>
-      <p>{r.quantity} × {sale.productName} · {r.value} {currency}</p>
+      <p>{r.quantity}{sale.fabricId?' m':''} × {sale.productName} · {r.value} {currency}</p>
       <p>{l('Balance reduced','کاهش باقی‌مانده','کم شوی پور')} <bdi>{(cents(r.value)-cents(r.cash))/100} {currency}</bdi></p>
       <strong>{l('Cash refunded','پول برگشتی','بېرته ورکړې پیسې')} <bdi>{r.cash} {currency}</bdi></strong>
     </div>)}
@@ -32,13 +32,13 @@ export function ReturnDialog({sale,language,currency,onClose,onUpdated,onReceipt
   const [id]=useState(()=>crypto.randomUUID());
   const [quantity,setQuantity]=useState('');
   const [reason,setReason]=useState('');
-  const [restock,setRestock]=useState(Boolean(sale.productId));
+  const restock=true;
   const [state,setState]=useState<'edit'|'saving'|'retry'|'conflict'|'saved'|'invalid'>('edit');
   const [updated,setUpdated]=useState<ProductSale|null>(null);
   useEffect(()=>{const el=dialog.current!;el.showModal();return ()=>el.close()},[]);
   const n=Number(quantity);
-  const valid=Number.isInteger(n)&&n>0&&n<=sale.quantity;
-  const credit=valid?n*cents(sale.sellingPrice):0;
+  const valid=(!!sale.fabricId||Number.isInteger(n))&&n>0&&n<=sale.quantity;
+  const credit=valid?cents(sale.totalAmount)-Math.round((Math.round(sale.quantity*100)-Math.round(n*100))*cents(sale.sellingPrice)/100):0;
   const cash=Math.max(0,credit-cents(sale.balanceAmount));
   const money=(x:number)=><bdi>{x/100} {currency}</bdi>;
   const busy=state==='saving';
@@ -64,11 +64,9 @@ export function ReturnDialog({sale,language,currency,onClose,onUpdated,onReceipt
       <button type="button" disabled={busy} onClick={onClose} aria-label={t.close}><X/></button></div>
       <div className="refund-body">
       {!updated && <fieldset disabled={busy||state==='retry'}>
-        <label>{l('Quantity','تعداد','شمېر')} (1–{sale.quantity})<input autoFocus type="number" inputMode="numeric" min="1" max={sale.quantity} required value={quantity} onChange={e=>setQuantity(e.target.value)}/></label>
+        <label>{l('Quantity','تعداد','شمېر')} ({sale.fabricId?'0.01 m':'1'}–{sale.quantity})<input autoFocus type="number" inputMode="decimal" min={sale.fabricId?0.01:1} step={sale.fabricId?0.01:1} max={sale.quantity} required value={quantity} onChange={e=>setQuantity(e.target.value)}/></label>
         <label>{l('Reason','دلیل','لامل')}<input type="text" required maxLength={250} value={reason} onChange={e=>setReason(e.target.value)}/></label>
       </fieldset>}
-      {!updated && <label className="refund-check"><input type="checkbox" checked={restock} disabled={!sale.productId||busy||state==='retry'} onChange={e=>setRestock(e.target.checked)}/>
-        {l('Restock sellable items only','فقط کالای سالم به موجودی برگردد','یوازې سالم توکي بېرته زېرمې ته واچوئ')}</label>}
       {state!=='conflict' && <div className="refund-summary">
         <span>{l('Return value','ارزش مرجوعی','د توکي ارزښت')}<strong>{money(credit)}</strong></span>
         <span>{l('Cash refund','پول برگشتی','بېرته ورکړې پیسې')}<strong>{money(cash)}</strong></span>

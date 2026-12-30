@@ -1,27 +1,16 @@
 import { RefundDialog } from '../components/accounts/RefundDialog';
 import { Undo2 } from 'lucide-react';
 import CompactFilters from '../components/shared/CompactFilters';
-import { confirmRemoval } from '../lib/confirmRemoval';
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { 
   Order, 
   OrderStatus, 
   ShopSettings, 
   Language, 
-  ProductSale
 } from '../types';
 import { translations } from '../translations/i18n';
 import { storageService } from '../services/storage';
 import { isLegacyOrderNumber, isManualOrderNumber, normalizeDigits, normalizeOrderNumber, searchText, textIncludes } from '../lib/search';
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid
-} from 'recharts';
 import { 
   Search, 
   Plus, 
@@ -52,11 +41,9 @@ import {
 import { printReceiptElement, downloadReceiptPdf } from '../services/printService';
 
 export type SortOption = 'newest' | 'oldest' | 'delivery_asc' | 'delivery_desc';
-export type DashboardViewStream = 'orders' | 'retail' | 'all';
 
 interface DashboardProps {
   orders: Order[];
-  productSales?: ProductSale[];
   globalSearchTerm?: string;
   shopSettings: ShopSettings;
   language: Language;
@@ -69,7 +56,6 @@ interface DashboardProps {
 
 export const Dashboard: React.FC<DashboardProps> = ({
   orders,
-  productSales = [],
   globalSearchTerm = '',
   shopSettings,
   language,
@@ -97,8 +83,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
     return key ? `${translations.en[key]} ${translations.fa[key]} ${translations.ps[key]}` : garmentType;
   };
 
-  // Active Stream Tab: 'orders' | 'retail' | 'all'
-  const [activeStream, setActiveStream] = useState<DashboardViewStream>('orders');
 
   const local = (en:string, fa:string, ps:string) => language === 'fa' ? fa : language === 'ps' ? ps : en;
   // Search, Filters & Sorting State
@@ -117,14 +101,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [paymentFilter, setPaymentFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [visibleOrderCount, setVisibleOrderCount] = useState(20);
-  const [visibleSaleCount, setVisibleSaleCount] = useState(20);
-
-  // Quick Payment Modal State
-
-  // Retail Receipt Print State in Dashboard
-  const [activeRetailReceipt, setActiveRetailReceipt] = useState<ProductSale | null>(null);
-  const retailReceiptPrintRef = useRef<HTMLDivElement>(null);
-
   // Currency Symbol
   const currencySymbol = language === 'ps' 
     ? (shopSettings?.currencyPs || 'افغانۍ') 
@@ -217,130 +193,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
     });
   }, [orders, orderSearchTerm, globalSearchTerm, statusFilter, paymentFilter, sortBy, language]);
 
-  // Filtered & Sorted Retail Sales
-  const filteredSales = useMemo(() => {
-
-    const list = (productSales || []).filter(sale => {
-      return [globalSearchTerm, orderSearchTerm].every(term => {
-      const q = searchText(term);
-      if (!q) return true;
-      return (
-        textIncludes(sale.productName, q) ||
-        textIncludes(sale.customerName, q) ||
-        textIncludes(sale.customerPhone, q) ||
-        textIncludes(sale.category, q) ||
-        textIncludes(sale.brand, q) ||
-        textIncludes(sale.saleDate, q) ||
-        textIncludes(`sl-${sale.id ?? ''}`.slice(-6), q)
-      );
-      });
-    });
-
-    return list.sort((a, b) => {
-      const dateA = new Date(a.saleDate || a.createdAt || '').getTime() || 0;
-      const dateB = new Date(b.saleDate || b.createdAt || '').getTime() || 0;
-      return sortBy === 'oldest' ? dateA - dateB : dateB - dateA;
-    });
-  }, [productSales, orderSearchTerm, globalSearchTerm, sortBy]);
-
-  const visibleOrders = orderSearchTerm.trim() || globalSearchTerm.trim()
-    ? filteredOrders
-    : filteredOrders.slice(0, visibleOrderCount);
-  const visibleSales = filteredSales.slice(0, visibleSaleCount);
+  const visibleOrders = filteredOrders.slice(0,visibleOrderCount);
 
   useEffect(() => {
     setVisibleOrderCount(20);
-    setVisibleSaleCount(20);
-  }, [orderSearchTerm, globalSearchTerm, statusFilter, paymentFilter, sortBy, activeStream]);
-
-  // Comprehensive Metrics (Tailor + Retail)
-  const metrics = useMemo(() => {
-    const totalOrders = orders.length;
-    const pending = orders.filter(o => o.status === 'pending').length;
-    const inProgress = orders.filter(o => o.status === 'in_progress').length;
-    const ready = orders.filter(o => o.status === 'ready').length;
-    const delivered = orders.filter(o => o.status === 'delivered').length;
-    const totalBalance = orders.reduce((sum, o) => sum + (Number(o.balanceAmount) || 0), 0);
-    const orderRevenue = orders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
-    const orderPaid = orders.reduce((sum, o) => sum + (Number(o.paidAmount) || 0), 0);
-
-    const totalSales = (productSales || []).length;
-    const retailRevenue = (productSales || []).reduce((sum, s) => sum + (Number(s.totalAmount) || 0), 0);
-    const retailProfit = (productSales || []).reduce((sum, s) => sum + (Number(s.profit) || 0), 0);
-    const retailCollected = retailRevenue;
-
-    const totalShopCollected = orderPaid + retailCollected;
-    const totalShopRevenue = orderRevenue + retailRevenue;
-
-    return { 
-      total: totalOrders, 
-      pending, 
-      inProgress, 
-      ready, 
-      delivered, 
-      totalBalance, 
-      orderRevenue,
-      orderPaid,
-      totalSales,
-      retailRevenue,
-      retailProfit,
-      totalShopCollected,
-      totalShopRevenue
-    };
-  }, [orders, productSales]);
-
-  // 7-Day Revenue Visualization Data
-  const last7DaysRevenueData = useMemo(() => {
-    const days: Array<{
-      dateKey: string;
-      displayLabel: string;
-      orderRevenue: number;
-      productRevenue: number;
-      totalRevenue: number;
-    }> = [];
-
-    const now = new Date();
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(now);
-      d.setDate(d.getDate() - i);
-      const dateKey = d.toISOString().split('T')[0];
-
-      const dayName = d.toLocaleDateString(language === 'fa' || language === 'ps' ? 'fa-AF-u-nu-latn' : 'en-US', { weekday: 'short' });
-      const monthDay = `${d.getMonth() + 1}/${d.getDate()}`;
-      const displayLabel = `${dayName} ${monthDay}`;
-
-      const dayOrders = orders.filter(o => {
-        const dStr = o.orderDate || o.createdAt;
-        return dStr && dStr.startsWith(dateKey);
-      });
-      const orderRevenue = dayOrders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
-
-      const daySales = (productSales || []).filter(s => {
-        const sStr = s.saleDate || s.createdAt;
-        return sStr && sStr.startsWith(dateKey);
-      });
-      const productRevenue = daySales.reduce((sum, s) => sum + (Number(s.totalAmount) || 0), 0);
-
-      days.push({
-        dateKey,
-        displayLabel,
-        orderRevenue,
-        productRevenue,
-        totalRevenue: orderRevenue + productRevenue
-      });
-    }
-
-    const total7DayRevenue = days.reduce((sum, d) => sum + d.totalRevenue, 0);
-    const total7DayOrdersRevenue = days.reduce((sum, d) => sum + d.orderRevenue, 0);
-    const total7DayProductsRevenue = days.reduce((sum, d) => sum + d.productRevenue, 0);
-
-    return {
-      days,
-      total7DayRevenue,
-      total7DayOrdersRevenue,
-      total7DayProductsRevenue
-    };
-  }, [orders, productSales, language]);
+  }, [orderSearchTerm, globalSearchTerm, statusFilter, paymentFilter, sortBy]);
 
   // Status Updater
   const handleUpdateStatus = async (order: Order, newStatus: OrderStatus) => {
@@ -378,52 +235,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
     } finally {
       setDeleting(false);
     }
-  };
-
-  const handleDeleteSale = async (sale: ProductSale) => {
-    if (await confirmRemoval(language, sale.productName)) {
-      try { await storageService.deleteProductSale(sale.id); onOrderUpdated(); }
-      catch (error) { alert(error instanceof Error ? error.message : String(error)); }
-    }
-  };
-
-  // Direct Print and PDF for Retail Slip
-  const [isPrintingRetail, setIsPrintingRetail] = useState(false);
-  const [isGeneratingRetailPdf, setIsGeneratingRetailPdf] = useState(false);
-
-  const handlePrintRetailReceipt = async () => {
-    if (!retailReceiptPrintRef.current || !activeRetailReceipt) return;
-    const shopName = language === 'fa' 
-      ? (shopSettings?.shopNameFa || 'Rayan Tailor Management')
-      : language === 'ps' 
-      ? (shopSettings?.shopNamePs || 'Rayan Tailor Management')
-      : (shopSettings?.shopNameEn || 'Rayan Tailor Management');
-    
-    await printReceiptElement(retailReceiptPrintRef.current, {
-      title: `${shopName} - SL-${activeRetailReceipt.id.slice(-6).toUpperCase()}`,
-      pageFormat: 'thermal80',
-      dir: language === 'en' ? 'ltr' : 'rtl',
-      onStart: () => setIsPrintingRetail(true),
-      onComplete: () => setIsPrintingRetail(false),
-      onError: () => setIsPrintingRetail(false)
-    });
-  };
-
-  const handleDownloadRetailPdf = async () => {
-    if (!retailReceiptPrintRef.current || !activeRetailReceipt) return;
-    const safeCustomerName = activeRetailReceipt.customerName ? activeRetailReceipt.customerName.replace(/[^a-zA-Z0-9\u0600-\u06FF]/g, '_') : 'Customer';
-    const filename = `Retail_Receipt_SL_${activeRetailReceipt.id.slice(-6).toUpperCase()}_${safeCustomerName}`;
-    await downloadReceiptPdf(retailReceiptPrintRef.current, {
-      filename,
-      pageFormat: 'thermal80',
-      onStart: () => setIsGeneratingRetailPdf(true),
-      onComplete: () => setIsGeneratingRetailPdf(false),
-      onError: (err) => {
-        console.error('Retail PDF error:', err);
-        setIsGeneratingRetailPdf(false);
-        handlePrintRetailReceipt();
-      }
-    });
   };
 
   // Status badge config
@@ -469,10 +280,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }
   };
 
+  const metrics = useMemo(()=>({
+    total:orders.length,pending:orders.filter(o=>o.status==='pending').length,
+    inProgress:orders.filter(o=>o.status==='in_progress').length,
+    ready:orders.filter(o=>o.status==='ready').length,delivered:orders.filter(o=>o.status==='delivered').length
+  }),[orders]);
   const filterCount = Number(statusFilter!=='all') + Number(paymentFilter!=='all') + Number(sortBy!=='newest');
-  const searchLabel = activeStream==='retail'
-    ? local('Product, name or phone','جنس، نام یا تلفن','توکی، نوم یا تلیفون')
-    : local('Order #, name or phone','شماره، نام یا تلفن','شمېره، نوم یا تلیفون');
+  const searchLabel = local('Order #, name or phone','شماره، نام یا تلفن','شمېره، نوم یا تلیفون');
   return (
     <div className="orders-page flex flex-col gap-2.5 sm:gap-3 pb-16 animate-in fade-in duration-200 min-w-0">
       {refundOrder && <RefundDialog order={refundOrder} language={language} currency={currencySymbol}
@@ -514,144 +328,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </div>
 
-      <details className="order-last compact-chart"><summary>{language === 'en' ? '7-day revenue' : language === 'fa' ? 'عواید هفت روز' : 'د اوو ورځو عواید'}</summary>{/* 7-Day Daily Revenue Visualization */}
-      <div className="order-last min-w-0 bg-surface p-3 sm:p-5 rounded-2xl border border-line shadow-xs space-y-2.5 overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-teal-50 text-accent-hover flex items-center justify-center">
-              <BarChart3 className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-black text-ink">
-                {language === 'fa' ? 'نمودار عواید 7 روز گذشته' : language === 'ps' ? 'د تېرو 7 ورځو عواید ګراف' : 'Last 7 Days Daily Revenue'}
-              </h2>
-              <p className="text-[11px] text-stone-500">
-                {language === 'fa' 
-                  ? 'مقایسه عواید روزانه حاصل از سفارشات خیاطی و فروشات محصولات' 
-                  : 'Daily earnings breakdown from tailoring orders & retail product sales'}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 text-xs">
-            <div className="bg-stone-50 px-3 py-1.5 rounded-xl border border-stone-200 flex items-center gap-2 font-mono">
-              <span className="text-stone-500 font-sans text-[11px] font-bold">
-                {language === 'fa' ? 'مجموع 7 روز:' : '7-Day Total:'}
-              </span>
-              <span className="font-black text-ink">
-                {last7DaysRevenueData.total7DayRevenue.toLocaleString('en-US')} {currencySymbol}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-3 text-[11px] font-bold">
-              <span className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-xs bg-accent" />
-                <span className="text-stone-700">{t.tailoringStream} ({last7DaysRevenueData.total7DayOrdersRevenue.toLocaleString('en-US')})</span>
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-xs bg-chart-retail" />
-                <span className="text-stone-700">{t.retailStream} ({last7DaysRevenueData.total7DayProductsRevenue.toLocaleString('en-US')})</span>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Chart */}
-        <div className="w-full h-56 sm:h-64 pt-2 min-w-0">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={last7DaysRevenueData.days}
-              margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
-            >
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-line)" />
-              <XAxis 
-                dataKey="displayLabel" 
-                tick={{ fontSize: 11, fill: 'var(--color-muted)', fontWeight: 600 }}
-                axisLine={{ stroke: 'var(--color-line)' }}
-                tickLine={false}
-              />
-              <YAxis 
-                tick={{ fontSize: 11, fill: 'var(--color-muted)', fontFamily: 'monospace' }}
-                axisLine={{ stroke: 'var(--color-line)' }}
-                tickLine={false}
-                tickFormatter={(val) => Number(val).toLocaleString('en-US')}
-              />
-              <Tooltip
-                content={({ active, payload, label }) => {
-                  if (active && payload && payload.length) {
-                    const ordRev = Number(payload.find(p => p.dataKey === 'orderRevenue')?.value) || 0;
-                    const prodRev = Number(payload.find(p => p.dataKey === 'productRevenue')?.value) || 0;
-                    const totRev = ordRev + prodRev;
-                    return (
-                      <div className="bg-ink text-white p-3 rounded-xl shadow-xl border border-stone-700 text-xs space-y-1.5 min-w-44">
-                        <div className="font-bold text-stone-300 border-b border-stone-800 pb-1">
-                          {label}
-                        </div>
-                        <div className="flex items-center justify-between gap-2.5">
-                          <span className="text-accent-soft flex items-center gap-1">
-                            <span className="w-2 h-2 rounded-xs bg-accent" />
-                            {t.tailorRevenue}:
-                          </span>
-                          <span className="font-mono font-bold">{ordRev.toLocaleString('en-US')} {currencySymbol}</span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2.5">
-                          <span className="text-blue-200 flex items-center gap-1">
-                            <span className="w-2 h-2 rounded-xs bg-chart-retail" />
-                            {t.retailRevenue}:
-                          </span>
-                          <span className="font-mono font-bold">{prodRev.toLocaleString('en-US')} {currencySymbol}</span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2.5 pt-1 border-t border-stone-800 font-bold">
-                          <span className="text-white">{t.totalAmount}:</span>
-                          <span className="font-mono text-accent-soft">{totRev.toLocaleString('en-US')} {currencySymbol}</span>
-                        </div>
-                      </div>
-                    );
-                  }
-                  return null;
-                }}
-              />
-              <Bar 
-                dataKey="orderRevenue" 
-                name={t.tailorRevenue} 
-                fill="var(--color-accent)"
-                radius={[4, 4, 0, 0]} 
-                maxBarSize={32}
-              />
-              <Bar 
-                dataKey="productRevenue" 
-                name={t.retailRevenue} 
-                fill="var(--color-chart-retail)"
-                radius={[4, 4, 0, 0]} 
-                maxBarSize={32}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      </details>
-      <section className="orders-tools" aria-label={t.filter}>
-        <div className="orders-views">
-          {([
-            ['orders',local('Orders','سفارش‌ها','فرمایشونه'), filteredOrders.length],
-            ['retail',local('Retail','پرچون','پرچون'), filteredSales.length],
-            ['all',t.all,filteredOrders.length+filteredSales.length],
-          ] as const).map(([id,label,count]) =>
-            <button key={id} type="button" aria-pressed={activeStream===id} onClick={()=>{
-              setActiveStream(id);
-              if(id==='retail'){
-                setStatusFilter('all');
-                setPaymentFilter('all');
-                if(sortBy.startsWith('delivery')) setSortBy('newest');
-              }
-            }}>{label}<span>{count}</span></button>
-          )}
-        </div>
+      <section className="orders-tools compact-tools" aria-label={t.filter}>
         <CompactFilters language={language} search={orderSearchTerm} placeholder={searchLabel}
           onSearch={setOrderSearchTerm} count={filterCount}
           reset={()=>{setStatusFilter('all');setPaymentFilter('all');setSortBy('newest')}}>
-          {activeStream!=='retail' && <>
             <label>{t.status}
               <select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
                 {[
@@ -668,142 +348,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <option value="balance">{t.balanceRemaining}</option>
               </select>
             </label>
-          </>}
           <label>{t.sortBy}
             <select value={sortBy} onChange={e=>setSortBy(e.target.value as SortOption)}>
               <option value="newest">{t.sortNewest}</option>
               <option value="oldest">{t.sortOldest}</option>
-              {activeStream!=='retail' && <>
                 <option value="delivery_asc">{t.sortDeliveryNearest}</option>
                 <option value="delivery_desc">{t.sortDeliveryFurthest}</option>
-              </>}
             </select>
           </label>
         </CompactFilters>
       </section>
 
-      {/* RETAIL SALES TABLE (When activeStream === 'retail' or 'all') */}
-      {(activeStream === 'retail' || activeStream === 'all') && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-black text-ink flex items-center gap-2">
-              <ShoppingBag className="w-4 h-4 text-emerald-600" />
-              <span>{t.retailRecords} ({filteredSales.length})</span>
-            </h3>
-          </div>
-
-          {filteredSales.length === 0 ? (
-            <div className="bg-surface p-8 text-center rounded-2xl border border-stone-200">
-              <p className="text-xs text-stone-500">{t.noDataFound}</p>
-            </div>
-          ) : (
-            <div className="ui-panel tone-sage bg-surface rounded-2xl border border-stone-200 overflow-hidden shadow-xs">
-              <div className="overflow-x-auto">
-                <table className="ui-table tone-sage w-full text-start text-xs border-collapse">
-                  <thead>
-                    <tr className="bg-emerald-50/60 border-b border-emerald-100 text-emerald-950 font-bold uppercase tracking-wider text-[11px]">
-                      <th className="py-3 px-4 text-start">ID / {t.date}</th>
-                      <th className="py-3 px-4 text-start">{t.product}</th>
-                      <th className="py-3 px-4 text-start">{t.customer}</th>
-                      <th className="py-3 px-4 text-start">{t.qty} & {t.sellingPrice}</th>
-                      <th className="py-3 px-4 text-start">{t.totalAmount} ({t.profit})</th>
-                      <th className="py-3 px-4 text-end">{t.actions}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-100">
-                    {visibleSales.map(sale => (
-                      <tr key={sale.id} className="hover:bg-emerald-50/30 transition">
-                        <td className="py-3 px-4 align-middle">
-                          <span className="font-mono font-bold text-xs text-stone-900 block">
-                            SL-{sale.id.slice(-6).toUpperCase()}
-                          </span>
-                          <span className="text-[10px] text-stone-500">
-                            {new Date(sale.saleDate).toLocaleDateString(undefined, { numberingSystem: 'latn' })}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 align-middle">
-                          <span className="font-bold text-stone-900 block">{sale.productName}</span>
-                          <span className="text-[10px] text-stone-500">{sale.category} {sale.brand ? `• ${sale.brand}` : ''}</span>
-                        </td>
-                        <td className="py-3 px-4 align-middle">
-                          {sale.customerId ? (
-                            <button
-                              type="button"
-                              onClick={() => onSelectCustomer(sale.customerId!)}
-                              className="font-bold text-emerald-900 hover:underline flex items-center gap-1 cursor-pointer"
-                            >
-                              <span>{sale.customerName || 'Customer'}</span>
-                              <ExternalLink className="w-2.5 h-2.5 opacity-60" />
-                            </button>
-                          ) : (
-                            <span className="font-medium text-stone-700">{sale.customerName || 'Cash Customer'}</span>
-                          )}
-                          {sale.customerPhone && <span className="text-[10px] text-stone-500 block font-mono">{normalizeDigits(sale.customerPhone)}</span>}
-                        </td>
-                        <td className="py-3 px-4 align-middle font-mono">
-                          <span className="font-bold">{sale.quantity}x</span> @ {Number(sale.sellingPrice).toLocaleString('en-US')} {currencySymbol}
-                        </td>
-                        <td className="py-3 px-4 align-middle">
-                          <span className="font-mono font-black text-sm text-emerald-900 block">
-                            {Number(sale.totalAmount).toLocaleString('en-US')} {currencySymbol}
-                          </span>
-                          <span className="text-[10px] font-bold text-emerald-700">
-                            +{Number(sale.profit).toLocaleString('en-US')} {currencySymbol} {t.profit}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 align-middle text-end">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setActiveRetailReceipt(sale)}
-                              title={t.quickPrintSlip}
-                              className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center gap-1 shadow-2xs transition cursor-pointer"
-                            >
-                              <Printer className="w-3.5 h-3.5" />
-                              <span>{t.quickPrintSlip}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteSale(sale)}
-                              title={t.delete}
-                              className="ui-icon-button ui-icon-button--danger p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {visibleSaleCount < filteredSales.length && (
-                <div className="border-t border-stone-100 p-3 text-center">
-                  <button
-                    type="button"
-                    onClick={() => setVisibleSaleCount(count => count + 20)}
-                    className="ui-button ui-button--secondary px-5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-black transition cursor-pointer"
-                  >
-                    {language === 'fa' ? 'نمایش 20 مورد بیشتر' : language === 'ps' ? '20 نور ریکارډونه وښایاست' : 'See 20 more records'}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAILORING ORDERS TABLE (When activeStream === 'orders' or 'all') */}
-      {(activeStream === 'orders' || activeStream === 'all') && (
-        <div className="space-y-3">
-          {activeStream === 'all' && (
-            <div className="flex items-center justify-between pt-4 border-t border-stone-200">
-              <h3 className="text-sm font-black text-ink flex items-center gap-2">
-                <Scissors className="w-4 h-4 text-accent" />
-                <span>{t.tailorRecords} ({filteredOrders.length})</span>
-              </h3>
-            </div>
-          )}
 
           {filteredOrders.length === 0 ? (
             <div className="bg-surface p-12 text-center rounded-2xl border border-line shadow-xs">
@@ -1138,174 +694,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           )}
         </div>
-      )}
-
-      {/* Printable Retail Receipt Modal in Dashboard */}
-      {activeRetailReceipt && (
-        <div id="retail-receipt-modal" className="print-modal-container fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="retail-receipt-container bg-surface w-full max-w-sm rounded-2xl shadow-2xl border border-stone-200 overflow-hidden flex flex-col">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-stone-100 bg-stone-50 no-print">
-              <h3 className="font-extrabold text-sm text-ink flex items-center gap-1.5">
-                <Printer className="w-4 h-4 text-accent-hover" />
-                <span>{language === 'fa' ? 'بل فروش جنس' : 'Retail Sales Receipt'}</span>
-              </h3>
-              <button
-                onClick={() => setActiveRetailReceipt(null)}
-                className="p-1 text-stone-500 hover:text-stone-800 rounded-lg cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div 
-              id="printable-retail-slip" 
-              ref={retailReceiptPrintRef} 
-              dir={language === 'en' ? 'ltr' : 'rtl'}
-              className="p-3 bg-white font-mono text-xs text-stone-950 border-2 border-stone-950"
-              style={{ width: '340px', maxWidth: '100%', margin: '0 auto', boxSizing: 'border-box' }}
-            >
-              {/* Top Header */}
-              <div className="text-center pb-2 border-b-2 border-stone-950">
-                {shopSettings?.receiptShowLogo !== false && (
-                  <img
-                    src={shopSettings?.logoUrl || '/rayan-logo.jpg'}
-                    alt="Shop Logo"
-                    className="mx-auto h-12 w-12 object-contain mb-1"
-                  />
-                )}
-                <h2 className="font-black text-sm text-stone-950 font-serif leading-tight break-all">
-                  {language === 'fa' 
-                    ? (shopSettings?.shopNameFa || 'Rayan Tailor Management')
-                    : language === 'ps' 
-                    ? (shopSettings?.shopNamePs || 'Rayan Tailor Management')
-                    : (shopSettings?.shopNameEn || 'Rayan Tailor Management')}
-                </h2>
-                <p className="text-[10px] text-stone-600 mt-0.5">
-                  {language === 'fa' 
-                    ? (shopSettings?.addressFa || '') 
-                    : language === 'ps' 
-                    ? (shopSettings?.addressPs || '') 
-                    : (shopSettings?.addressEn || '')}
-                </p>
-                <div className="flex justify-center gap-2 text-[10px] text-stone-700 font-mono mt-0.5 font-bold">
-                  <span>📞 {shopSettings?.phone1 || ''}</span>
-                  {shopSettings?.whatsapp && <span>💬 {shopSettings?.whatsapp}</span>}
-                </div>
-                <div className="text-[10px] uppercase bg-stone-100 border border-stone-950 py-0.5 mt-1.5 font-black tracking-widest text-stone-900">
-                  {language === 'fa' ? 'رسید فروش پرچون' : language === 'ps' ? 'د پرچون پلور بِل' : 'RETAIL SALES RECEIPT'}
-                </div>
-              </div>
-
-              {/* Order Info Table */}
-              <div className="border-2 border-stone-950 my-1.5 bg-white text-xs">
-                <div className="flex border-b border-stone-950">
-                  <div className="w-1/2 p-1.5 border-r border-stone-950 flex items-center justify-between">
-                    <span className="text-stone-600 text-[10px]">{language === 'fa' ? 'شماره بِل:' : 'Receipt #:'}</span>
-                    <span className="font-black font-mono text-stone-950 text-xs">SL-{activeRetailReceipt.id.slice(-6).toUpperCase()}</span>
-                  </div>
-                  <div className="w-1/2 p-1.5 flex items-center justify-between">
-                    <span className="text-stone-600 text-[10px]">{language === 'fa' ? 'تاریخ:' : 'Date:'}</span>
-                    <span className="font-mono text-stone-950 text-[10px]">{new Date(activeRetailReceipt.saleDate).toLocaleDateString(undefined, { numberingSystem: 'latn' })}</span>
-                  </div>
-                </div>
-                {activeRetailReceipt.customerName && (
-                  <div className="p-1.5 flex items-center justify-between bg-stone-50">
-                    <span className="text-stone-600 text-[10px]">{language === 'fa' ? 'مشتری:' : 'Customer:'}</span>
-                    <span className="font-black text-stone-950 text-xs">{activeRetailReceipt.customerName}</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Items Table with Complete 4-Sided Borders */}
-              <div className="border-2 border-stone-950 my-1.5 bg-white">
-                <table className="w-full text-xs border-collapse">
-                  <thead>
-                    <tr className="bg-stone-100 border-b-2 border-stone-950 text-[10px] font-black text-stone-950">
-                      <th className="p-1.5 text-start border-r border-stone-950 w-6/12">{language === 'fa' ? 'شرح جنس' : 'Item'}</th>
-                      <th className="p-1.5 text-center border-r border-stone-950 w-2/12">{language === 'fa' ? 'تعداد' : 'Qty'}</th>
-                      <th className="p-1.5 text-end w-4/12">{language === 'fa' ? 'مجموع' : 'Total'}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="border-b border-stone-950">
-                      <td className="p-1.5 text-start font-bold text-stone-950 border-r border-stone-950 align-top">
-                        <div className="leading-tight">{activeRetailReceipt.productName}</div>
-                        <div className="text-[9px] text-stone-500 font-normal mt-0.5 font-mono">
-                          @{Number(activeRetailReceipt.sellingPrice).toLocaleString('en-US')} {currencySymbol}
-                        </div>
-                      </td>
-                      <td className="p-1.5 text-center font-mono font-black text-stone-950 border-r border-stone-950 align-top">
-                        {activeRetailReceipt.quantity}
-                      </td>
-                      <td className="p-1.5 text-end font-mono font-black text-stone-950 align-top text-xs whitespace-nowrap">
-                        {Number(activeRetailReceipt.totalAmount).toLocaleString('en-US')} {currencySymbol}
-                      </td>
-                    </tr>
-                    {activeRetailReceipt.notes && (
-                      <tr>
-                        <td colSpan={3} className="p-1.5 bg-stone-50 text-[10px] text-stone-800 italic">
-                          <span className="font-bold text-stone-900 not-italic">Note:</span> {activeRetailReceipt.notes}
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Total Summary Table */}
-              <div className="border-2 border-stone-950 my-1.5 bg-white">
-                <div className="flex bg-stone-50">
-                  <div className="w-1/2 p-1.5 border-r border-stone-950 flex items-center justify-between">
-                    <span className="text-[10px] text-stone-600 font-bold uppercase">{language === 'fa' ? 'روش پرداخت:' : 'Payment:'}</span>
-                    <span className="font-black text-stone-950 text-xs uppercase">{activeRetailReceipt.paymentMethod || 'CASH'}</span>
-                  </div>
-                  <div className="w-1/2 p-1.5 flex items-center justify-between bg-stone-100">
-                    <span className="text-[10px] text-stone-950 font-black uppercase">{language === 'fa' ? 'مجموع کل:' : 'TOTAL:'}</span>
-                    <span className="font-mono font-black text-sm text-stone-950 whitespace-nowrap">{Number(activeRetailReceipt.totalAmount).toLocaleString('en-US')} {currencySymbol}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer */}
-              <div className="text-center text-[10px] text-stone-600 pt-2 border-t border-dashed border-stone-400">
-                <p>{shopSettings?.receiptFooterFa || 'تشکر از انتخاب و خرید شما! اجناس تا 3 روز قابل تعویض می‌باشد.'}</p>
-                <a href="https://rayan-tech-solution.tech" target="_blank" rel="noreferrer" className="mt-1 inline-block text-[8px] text-stone-400 underline">
-                  Developed by: Rayan Tech solution
-                </a>
-              </div>
-            </div>
-
-            <div className="p-4 bg-stone-50 flex items-center justify-end gap-2 no-print">
-              <button
-                type="button"
-                onClick={() => setActiveRetailReceipt(null)}
-                className="ui-button ui-button--secondary px-3.5 py-2 bg-stone-200 hover:bg-stone-300 text-stone-700 rounded-xl text-xs font-bold transition cursor-pointer"
-              >
-                {t.close}
-              </button>
-              <button
-                type="button"
-                onClick={handleDownloadRetailPdf}
-                disabled={isGeneratingRetailPdf}
-                className="ui-icon-button px-3.5 py-2 bg-surface hover:bg-stone-100 border border-stone-300 text-stone-700 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
-                title="Download PDF"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>{isGeneratingRetailPdf ? '...' : 'PDF'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handlePrintRetailReceipt}
-                disabled={isPrintingRetail}
-                className="ui-button ui-button--primary px-5 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-xl text-xs font-black shadow-xs transition cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
-              >
-                <Printer className="w-4 h-4" />
-                <span>{isPrintingRetail ? t.loading : (language === 'fa' ? 'چاپ رسید' : 'Print Slip')}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

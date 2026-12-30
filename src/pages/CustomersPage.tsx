@@ -50,9 +50,6 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   // State
   const local = (en:string, fa:string, ps:string) => language==='fa' ? fa : language==='ps' ? ps : en;
   const [searchTerm, setSearchTerm] = useState('');
-  const [activeCustomer, setActiveCustomer] = useState<Customer | null>(
-    selectedCustomerId ? (customers || []).find(c => c.id === selectedCustomerId) || null : null
-  );
 
 
   const [isEditingModalOpen, setIsEditingModalOpen] = useState(false);
@@ -104,7 +101,9 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       const match = allCustomers.find(c => c.id === selectedCustomerId);
       if (match) {
         opened.current = selectedCustomerId;
-        setActiveCustomer(match);
+        setSearchTerm(match.phone||match.name);
+        setBalanceFilter('all');
+        setCustomerTypeFilter(orders.some(o=>belongsToCustomer(o,match))?'tailoring':productSales.some(s=>s.customerId===match.id)?'products':'tailoring');
       }
     }
   }, [selectedCustomerId, allCustomers]);
@@ -143,18 +142,6 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
     });
   }, [allCustomers, orders, productSales, searchTerm, customerTypeFilter, balanceFilter]);
 
-  // Customer orders
-  const activeCustomerOrders = useMemo(() => {
-    if (!activeCustomer) return [];
-    return orders.filter(order => belongsToCustomer(order, activeCustomer));
-  }, [orders, activeCustomer]);
-
-  // Customer product purchases
-  const activeCustomerSales = useMemo(() => {
-    if (!activeCustomer) return [];
-    return productSales.filter(sale=>saleBelongs(sale,activeCustomer));
-  }, [productSales, activeCustomer]);
-
   // Open Edit/Add Modal
   const handleOpenEditModal = (cust?: Customer) => {
     if (cust) {
@@ -186,7 +173,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
     const customerToSave = {...editingCustomer, name:editingCustomer.name.trim()};
     await storageService.saveCustomerAsync(customerToSave);
     setIsEditingModalOpen(false);
-    setActiveCustomer(customerToSave);
+    setSearchTerm('');
     onCustomerUpdated();
   };
 
@@ -194,9 +181,6 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   const handleDeleteCustomer = async (cust: Customer) => {
     if (await confirmRemoval(language, cust.name)) {
       try { await storageService.deleteCustomer(cust.id);
-      if (activeCustomer?.id === cust.id) {
-        setActiveCustomer(null);
-      }
       onCustomerUpdated(); } catch (error) { alert(error instanceof Error ? error.message : String(error)); }
     }
   };
@@ -220,7 +204,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       {/* Main 2-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* LEFT COLUMN: Customer Search & List (5 Cols) */}
-        <div className={activeCustomer ? "hidden" : "lg:col-span-12 space-y-4"}>
+        <div className="lg:col-span-12 min-w-0 space-y-3">
           <section className="orders-tools" aria-label={t.filter}>
             <div className="orders-views">
               <button type="button" aria-pressed={customerTypeFilter==='tailoring'} onClick={()=>setCustomerTypeFilter('tailoring')}>
@@ -244,27 +228,19 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           </section>
 
           
-          <div className="directory-table account-list">
-            <table className="ui-table tone-sage strong-table">
-              <thead><tr><th scope="col">{t.customer}</th><th scope="col">{t.contactNumber}</th><th scope="col">{local('Balance','باقی‌مانده','پاتې')}</th><th scope="col">{t.actions}</th></tr></thead>
-              <tbody>{[...filteredCustomers].sort((a,b)=>accountBalance(b)-accountBalance(a)||a.name.localeCompare(b.name)).map(customer => <tr key={customer.id} data-selected={activeCustomer?.id === customer.id}>
-                <th scope="row"><button type="button" aria-pressed={activeCustomer?.id === customer.id} onClick={() => {
-                  setActiveCustomer(customer);
-                }}>{customer.name}<bdi className="account-phone" dir="ltr">{normalizeDigits(customer.phone)}</bdi></button></th>
-                <td><bdi>{normalizeDigits(customer.phone) || '—'}</bdi></td>
-                <td>{accountBalance(customer).toLocaleString(undefined,{maximumFractionDigits:2})} {currencySymbol}</td><td><button type="button" className="directory-new" aria-label={t.edit + " · " + customer.name} title={t.edit}
-                  onClick={() => { setActiveCustomer(customer); handleOpenEditModal(customer); }}><Edit3 size={16}/></button></td>
-              </tr>)}</tbody>
-            </table>
-            {!filteredCustomers.length && <p className="p-4">{t.noDataFound}</p>}
+          <div className="customer-ledger">
+          {[...filteredCustomers].sort((a,b)=>accountBalance(b)-accountBalance(a)||a.name.localeCompare(b.name)).map(customer=>
+            <React.Fragment key={customerTypeFilter+customer.id}><Account customer={customer}
+              orders={customerTypeFilter==='products'?[]:orders.filter(o=>belongsToCustomer(o,customer))}
+              sales={customerTypeFilter==='tailoring'?[]:productSales.filter(s=>saleBelongs(s,customer))}
+              currency={currencySymbol} settings={shopSettings} language={language} onPayment={onPayment}
+              onEdit={()=>handleOpenEditModal(customer)}
+              onDelete={customers.some(c=>c.id===customer.id)?()=>handleDeleteCustomer(customer):undefined}
+              onReceipt={onViewReceipt}/></React.Fragment>)}
+            {!filteredCustomers.length&&<p className="p-4">{t.noDataFound}</p>}
           </div>
         </div>
 
-        {activeCustomer && <Account customer={activeCustomer} orders={activeCustomerOrders} sales={activeCustomerSales}
-          currency={currencySymbol} settings={shopSettings} language={language} onPayment={onPayment}
-          onBack={()=>setActiveCustomer(null)} onEdit={()=>handleOpenEditModal(activeCustomer)}
-          onDelete={customers.some(c=>c.id===activeCustomer.id) ? ()=>handleDeleteCustomer(activeCustomer) : undefined}
-          onReceipt={onViewReceipt}/>}
       </div>
 
       {/* Add / Edit Customer Modal */}
