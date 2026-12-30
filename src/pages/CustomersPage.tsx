@@ -23,6 +23,7 @@ interface CustomersViewProps {
   onPayment: () => void;
   shopSettings: ShopSettings;
   language: Language;
+  initialRetail?: boolean;
   selectedCustomerId?: string | null;
   onViewReceipt: (order: Order) => void;
   onCustomerUpdated: () => void;
@@ -41,6 +42,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   onPayment,
   shopSettings,
   language,
+  initialRetail=false,
   selectedCustomerId,
   onViewReceipt,
   onCustomerUpdated,
@@ -55,7 +57,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   const [isEditingModalOpen, setIsEditingModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [balanceFilter,setBalanceFilter] = useState('all');
-  const [customerTypeFilter, setCustomerTypeFilter] = useState<'all' | 'tailoring' | 'products'>('tailoring');
+  const [customerTypeFilter, setCustomerTypeFilter] = useState<'all' | 'tailoring' | 'products'>(initialRetail?'products':'tailoring');
 
   // Currency
   const currencySymbol = language === 'ps' 

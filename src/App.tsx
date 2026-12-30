@@ -102,6 +102,7 @@ export default function App() {
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [prefilledCustomer, setPrefilledCustomer] = useState<Customer | null>(null);
   const [prefilledFabric, setPrefilledFabric] = useState<Fabric | null>(null);
+  const [retailAccounts,setRetailAccounts]=useState(false);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [activeReceiptOrder, setActiveReceiptOrder] = useState<Order | null>(null);
   const [pendingSaleProduct, setPendingSaleProduct] = useState<Product | null>(null);
@@ -230,6 +231,10 @@ export default function App() {
 
   const handleRecordProductSale = async (saleData: ProductSale) => {
     const saved = await storageService.saveProductSaleAsync(saleData);
+    if(saved.customerId){
+      setSelectedCustomerId(null);
+      setRetailAccounts(true);
+    }
     setPendingSaleProduct(null);
     setProductSales(storageService.getProductSales());
     setProducts(storageService.getProducts());
@@ -298,7 +303,7 @@ export default function App() {
   // Save Order Handler
   const handleSaveOrder = async (savedOrder: Order, shouldPrint: boolean) => {
     try {
-      savedOrder = await storageService.saveOrderAsync(savedOrder);
+      savedOrder = await storageService.saveOrderAsync(savedOrder,editingOrder??undefined);
     } catch (error) {
       if (error instanceof Error && ['RefundConflict','RefundAlreadyRecorded'].includes(error.name)) throw error;
       const detail = getErrorMessage(error);
@@ -365,6 +370,7 @@ export default function App() {
 
   // Select Customer from Dashboard
   const handleSelectCustomer = (customerId: string) => {
+    setRetailAccounts(false);
     setSelectedCustomerId(customerId);
     setCurrentTab('customers');
   };
@@ -550,6 +556,7 @@ export default function App() {
               onPayment={() => { refreshOrders(); setProductSales(storageService.getProductSales()); }}
               shopSettings={shopSettings}
               language={language}
+              initialRetail={retailAccounts}
               selectedCustomerId={selectedCustomerId}
               onViewReceipt={handleViewReceipt}
               

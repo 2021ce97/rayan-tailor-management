@@ -312,7 +312,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               </button>
             </div>
           ) : (
-            <div className="ui-panel ui-data-list strong-list tone-violet bg-surface rounded-2xl border border-line shadow-xs overflow-hidden divide-y divide-stone-200">
+            <div className="product-inventory ui-panel ui-data-list strong-list tone-violet bg-surface rounded-2xl border border-line shadow-xs overflow-hidden divide-y divide-stone-200">
               {/* Header Row for Large Screens */}
               <div className="ui-list-heading hidden lg:grid grid-cols-12 gap-3 px-5 py-3 bg-stone-50 text-[11px] font-bold text-stone-600 uppercase tracking-wider border-b border-stone-200">
                 <div className="col-span-3">
@@ -417,51 +417,21 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
                     </div>
 
-                    {/* 5. Row Actions (Sell / Edit / Delete) */}
-                    <div className="w-full lg:col-span-3 row-action-group flex flex-wrap items-center justify-between lg:justify-end gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-stone-100">
-                      {/* Sell Button - Decides selling price now! */}
-                      <button
-                        onClick={() => onMakeSale(product)}
-                        disabled={stock <= 0}
-                        className={`ui-button ui-button--primary py-1.5 px-3 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer shadow-2xs ${
-                          stock <= 0
-                            ? 'bg-stone-100 text-stone-400 cursor-not-allowed'
-                            : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                        }`}
-                      >
-                        <ShoppingCart className="w-3.5 h-3.5" />
-                        <span>{t.sellProduct}</span>
+                    <div className="product-actions lg:col-span-3" role="group" aria-label={product.name}>
+                      <button type="button" className="sell" disabled={isOut} title={t.sellProduct} onClick={()=>onMakeSale(product)}>
+                        <ShoppingCart size={16}/><span>{local('Sell','فروش','پلور')}</span>
                       </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleRestock(product)}
-                          className="ui-button ui-button--secondary py-1.5 px-3 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer shadow-2xs bg-teal-500 hover:bg-teal-600 text-white"
-                        >
-                          <Package className="w-3.5 h-3.5" />
-                          <span>{language === 'fa' ? 'افزایش موجودی' : language === 'ps' ? 'موجودي زیاته کړئ' : 'Restock'}</span>
-                        </button>
-
-                      <div className="flex items-center gap-1 ms-auto lg:ms-0">
-                        <button
-                          onClick={() => handleOpenEditModal(product)}
-                          title={t.edit}
-                          className="ui-icon-button p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg transition cursor-pointer"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={async () => {
-                            if (!await confirmRemoval(language, product.name)) return;
-                            try { await onDeleteProduct(product.id); }
-                            catch (error) { alert(error instanceof Error ? error.message : String(error)); }
-                          }}
-                          title={t.delete}
-                          className="ui-icon-button ui-icon-button--danger p-1.5 text-stone-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
+                      <button type="button" className="restock" onClick={()=>handleRestock(product)}>
+                        <Package size={16}/><span>{local('Restock','افزایش موجودی','موجودي زیاتول')}</span>
+                      </button>
+                      <button type="button" aria-label={t.edit} title={t.edit} onClick={()=>handleOpenEditModal(product)}>
+                        <Edit3 size={16}/>
+                      </button>
+                      <button type="button" className="remove" aria-label={t.delete} title={t.delete} onClick={async()=>{
+                        if(!await confirmRemoval(language,product.name))return;
+                        try{await onDeleteProduct(product.id)}
+                        catch(error){alert(error instanceof Error?error.message:String(error))}
+                      }}><Trash2 size={16}/></button>
                     </div>
                   </div>
                 );

@@ -1094,3 +1094,31 @@ dialog.garment-editor .bill-history header {position:static;background:white;fle
 .shop-form.inventory-form{background:linear-gradient(155deg,#eff7ff,#eefff8)}
 .shop-form.inventory-form input,.shop-form.inventory-form select,.shop-form.inventory-form textarea{background:white;border-color:#a2c8d1}
 .shop-form.inventory-form label{color:#12536a}
+
+/* Keep all four inventory actions on one line, including in RTL. */
+.product-inventory .product-actions {
+  display:grid;grid-template-columns:auto auto 40px 40px;justify-content:end;
+  gap:6px;align-items:center;grid-column:1/-1;width:100%;container-type:inline-size;
+}
+.product-actions button {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-height:40px;padding:0 9px;white-space:nowrap;font-size:12px;font-weight:700;
+  background:white;color:#20496c;border:1px solid #bbcede;border-radius:10px;cursor:pointer;
+}
+.product-actions .sell{background:#18529b;border-color:#18529b;color:white}
+.product-actions .restock{background:#e3f5f0;border-color:#82beb1;color:#075a51}
+.product-actions .remove{background:#fff1f2;border-color:#e9b5bf;color:#a42341}
+.product-actions button:hover{filter:brightness(.95)}
+.product-actions button:focus-visible{outline:3px solid #2169a8;outline-offset:2px}
+.product-actions button:disabled{opacity:.55;cursor:not-allowed}
+@media(min-width:1024px){
+  .product-inventory :is(.ui-list-heading,.ui-list-row){grid-template-columns:repeat(9,minmax(0,1fr)) 290px}
+  .product-inventory .ui-list-heading>:last-child,.product-inventory .product-actions{grid-column:10}
+}
+@media(max-width:1023px){
+  .product-inventory .product-actions{grid-template-columns:minmax(0,1fr) minmax(0,1.55fr) 40px 40px}
+}
+@container(max-width:285px){
+  .product-actions button{padding:0 4px}
+  .product-actions :is(.sell,.restock) svg{display:none}
+}

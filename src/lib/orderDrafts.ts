@@ -27,6 +27,7 @@ export interface OrderDraft {
     orderDate: string;
     totalAmount: number;
     paidAmount: number;
+    originalPaid?: number;
   };
 }
 

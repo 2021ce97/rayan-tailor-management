@@ -1,3 +1,4 @@
+import {editPayment} from '../../lib/orderEdit';
 import { ArrowLeft } from 'lucide-react';
 import type { GarmentLine } from '../../lib/orderDrafts';
 import { confirmRemoval } from '../../lib/confirmRemoval';
@@ -191,17 +192,21 @@ export const OrderForm: React.FC<OrderFormProps> = ({
   );
 
   // Pricing
-  const [paidInput, setPaidInput] = useState<number | ''>(draft ? (draft.values.paidAmount || '') : initialOrder?.paidAmount || '');
-  const totalAmount = garmentSelections.reduce((cents,item)=>cents+Math.round(lineTotal(item)*100),0)/100;
   const savedPaid = Number(initialOrder?.paidAmount ?? 0);
-  const refundDue = Math.max(0, Math.round(savedPaid * 100) - Math.round(totalAmount * 100)) / 100;
+  const [paidInput,setPaidInput]=useState<number|''>(()=> {
+    if(initialOrder)return draft?.values.originalPaid===savedPaid ? draft.values.paidAmount : savedPaid;
+    return draft?.values.paidAmount || '';
+  });
+  const totalAmount = garmentSelections.reduce((cents,item)=>cents+Math.round(lineTotal(item)*100),0)/100;
+  const payment=editPayment(initialOrder,totalAmount,Number(paidInput));
+  const {refundDue,paidAmount,balanceAmount,paymentStatus}=payment;
   const refundAttempt = useRef<{ key: string; id: string; refundedAt: string } | null>(null);
   const [returned, setReturned] = useState(false);
-  useEffect(() => setReturned(false), [refundDue, initialOrder?.id, customerId, garmentSelections]);
-  const paidAmount = refundDue ? totalAmount : Number(paidInput);
+  useEffect(() => setReturned(false), [refundDue, paidInput, initialOrder?.id, customerId, garmentSelections]);
+
 
   const [draftId] = useState(() => draft?.id || initialOrder?.id || 'ord_' + crypto.randomUUID());
-  const values = { orderNumber, customerName, customerPhone, customerWhatsApp, customerId, garmentType, activeLineId, garmentSelections, isCustomerFabric, selectedFabricId, fabricName, fabricColor, fabricMeters: Number(fabricMeters), measurements, designSelections, specialInstructions, deliveryDate, orderDate, totalAmount, paidAmount };
+  const values = { orderNumber, customerName, customerPhone, customerWhatsApp, customerId, garmentType, activeLineId, garmentSelections, isCustomerFabric, selectedFabricId, fabricName, fabricColor, fabricMeters: Number(fabricMeters), measurements, designSelections, specialInstructions, deliveryDate, orderDate, totalAmount, paidAmount:Number(paidInput),originalPaid:savedPaid };
   const initialValues = useRef(JSON.stringify(values));
   const hasDraft = useRef(Boolean(draft));
   const [draftError, setDraftError] = useState(false);
@@ -211,10 +216,9 @@ export const OrderForm: React.FC<OrderFormProps> = ({
     setDraftError(!storeOrderDraft(draftOwner, {
       id: draftId, orderId: initialOrder?.id, updatedAt: new Date().toISOString(), values,
     }));
-  }, [draft, draftId, draftOwner, initialOrder, orderNumber, customerName, customerPhone, customerWhatsApp, customerId, garmentType, garmentSelections, isCustomerFabric, selectedFabricId, fabricName, fabricColor, fabricMeters, measurements, designSelections, specialInstructions, deliveryDate, orderDate, totalAmount, paidAmount]);
+  }, [draft, draftId, draftOwner, initialOrder, orderNumber, customerName, customerPhone, customerWhatsApp, customerId, garmentType, garmentSelections, isCustomerFabric, selectedFabricId, fabricName, fabricColor, fabricMeters, measurements, designSelections, specialInstructions, deliveryDate, orderDate, totalAmount, paidInput, savedPaid]);
 
-  const balanceAmount = Math.max(0, Math.round(totalAmount * 100) - Math.round(paidAmount * 100)) / 100;
-  const paymentStatus: PaymentStatus = totalAmount <= 0 ? 'unpaid' : balanceAmount <= 0 ? 'paid' : paidAmount > 0 ? 'partial' : 'unpaid';
+
 
   const currencySymbol = shopSettings.currencySymbol || '؋';
 
@@ -489,6 +493,18 @@ export const OrderForm: React.FC<OrderFormProps> = ({
       setSaveError(language === 'fa' ? 'تعداد لباس بیش از حد زیاد است.' : language === 'ps' ? 'د جامو شمېر ډېر زیات دی.' : 'The total garment quantity is too large.');
       return;
     }
+    if(initialOrder && paidInput===''){
+      setSaveError(local('Enter the paid amount, or 0 for unpaid.','مبلغ پرداختی یا صفر را وارد کنید.','ورکړل شوې پیسې یا صفر ولیکئ.'));
+      return;
+    }
+    if (!payment.valid || !Number.isFinite(totalAmount)) {
+      setSaveError(local('Check the paid amount and bill total. Use up to two decimal places.','مبلغ پرداختی و مجموع را بررسی کنید. حداکثر دو رقم اعشار.','ورکړه او ټول قیمت وګورئ. تر دوو اعشاري رقمونو پورې.'));
+      return;
+    }
+    if (initialOrder && payment.corrected && savedPaid>totalAmount && !returned) {
+      setSaveError(local('Confirm the advance correction below.','اصلاح پیش‌پرداخت را تأیید کنید.','د پیشکۍ سمون تایید کړئ.'));
+      return;
+    }
     if (refundDue && !returned) {
       setSaveError(local('Confirm the refund in Payment before saving.', 'بازپرداخت را در بخش پرداخت تأیید کنید.', 'د ورکړې په برخه کې د پیسو بېرته ورکول تایید کړئ.'));
       document.getElementById('refund-confirm')?.focus();
@@ -588,7 +604,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({
       if (error instanceof Error && ['RefundAlreadyRecorded', 'RefundConflict'].includes(error.name)) {
         setRefundConflict(error.name === 'RefundAlreadyRecorded'
           ? local('Refund already recorded. Do not pay again. Refresh to see the updated bill.', 'بازپرداخت قبلاً ثبت شده است. دوباره پول ندهید. صفحه را تازه کنید.', 'پیسې مخکې بېرته ثبت شوې دي. بیا پیسې مه ورکوئ. پاڼه تازه کړئ.')
-          : local('Order changed. Refresh and check refunds before paying.', 'سفارش تغییر کرده است. پیش از پرداخت صفحه را تازه و بازپرداخت‌ها را بررسی کنید.', 'فرمایش بدل شوی. پاڼه تازه کړئ او له ورکړې مخکې بېرته ورکړې وګورئ.'));
+          : local('Order changed. Reload and check the latest prices and payments before editing.', 'سفارش تغییر کرده است. پیش از پرداخت صفحه را تازه و بازپرداخت‌ها را بررسی کنید.', 'فرمایش بدل شوی. پاڼه تازه کړئ او له ورکړې مخکې بېرته ورکړې وګورئ.'));
         window.scrollTo(0, 0);
         return;
       }
@@ -1311,8 +1327,8 @@ export const OrderForm: React.FC<OrderFormProps> = ({
                 <input
                   type="number"
                   aria-label={t.paidAmount}
-                  min="0" step="any" readOnly={!!initialOrder || refundDue > 0} title={initialOrder ? local("Record payments in Business Accounts","پرداخت را در حساب‌های مالی ثبت کنید","ورکړه په مالي حسابونو کې ثبت کړئ") : undefined} value={refundDue ? savedPaid : paidInput}
-                  onChange={e => setPaidInput(e.target.value === '' ? '' : e.target.valueAsNumber)}
+                  min={payment.minimum} step="0.01" inputMode="decimal" value={paidInput} disabled={isSaving || !!refundConflict}
+                  onChange={e=>{setPaidInput(e.target.value===''?'':e.target.valueAsNumber);setSaveError('')}}
                   className="w-full px-3.5 py-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-base font-mono font-black text-emerald-900 focus:bg-surface focus:border-emerald-600 outline-hidden"
                 />
                 <span className="absolute end-3 top-3 text-xs text-emerald-600 font-bold">
@@ -1331,7 +1347,16 @@ export const OrderForm: React.FC<OrderFormProps> = ({
               </span>
             </div>
           </div>
+          {initialOrder && !refundConflict && <div className="mt-2 rounded-xl bg-teal-50 p-3 text-xs text-teal-950" aria-live="polite">
+            {local('Enter the total already paid. This corrects the original advance. For a new payment use Business Accounts.','کل پرداخت‌شده را وارد کنید. پیش‌پرداخت اصلی اصلاح می‌شود. پرداخت جدید را در حساب‌های مالی ثبت کنید.','ټولې ورکړل شوې پیسې ولیکئ. اصلي پیشکي سمېږي. نوې ورکړه په مالي حسابونو کې ثبت کړئ.')}
+            {payment.minimum>0 && <strong className="block">{local('Minimum after later payments','حداقل با پرداخت‌های بعدی','د وروستیو ورکړو لږ تر لږه اندازه')} · {payment.minimum} {currencySymbol}</strong>}
+            {payment.corrected && paidInput!=='' && <strong className="block">{payment.valid ? local('Corrected advance','پیش‌پرداخت اصلاح‌شده','سمه شوې پیشکي')+' · '+payment.advance+' '+currencySymbol : local('Check the paid amount','پرداخت را بررسی کنید','ورکړه وګورئ')}</strong>}
+          </div>}
           {refundConflict && <div className="p-3 font-bold text-rose-800">{refundConflict}</div>}
+          {initialOrder && payment.corrected && payment.valid && savedPaid>totalAmount && <label className="flex items-center gap-2 rounded-xl bg-amber-50 p-3 text-sm">
+            <input type="checkbox" checked={returned} onChange={e=>{setReturned(e.target.checked);setSaveError('')}}/>
+            {local('The old advance was incorrect. No cash was refunded.','پیش‌پرداخت قبلی اشتباه بود. پولی برگشت داده نشد.','پخوانۍ پیشکي ناسمه وه. پیسې بېرته نه دي ورکړل شوې.')}
+          </label>}
           {!refundConflict && refundDue > 0 && garmentSelections.length > 0 && (
             <div className="mt-3 rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
               <strong role="alert">{local('Refund due','مبلغ قابل بازپرداخت','بېرته ورکول کېدونکې پیسې')} <bdi>{refundDue} {currencySymbol}</bdi></strong>

@@ -1,3 +1,4 @@
+import {editPayment} from '../lib/orderEdit';
 import {postPayment, type Bill} from '../lib/account';
 import { refundPreview } from '../lib/refund';
 import {
@@ -332,7 +333,7 @@ export const storageService = {
   getOrders: () => state.orders,
   getOrderById: (id: string) =>
     state.orders.find((row) => row.id === id),
-  async saveOrder(value: Order, sync = true) {
+  async saveOrder(value: Order, sync = true, original?:Order) {
     const normalizedOrderNumber = normalizeOrderNumber(value.orderNumber);
     assertValidOrderNumber({ orderNumber: normalizedOrderNumber });
     let saved = { ...value, orderNumber: normalizedOrderNumber };
@@ -342,22 +343,30 @@ export const storageService = {
       // match may resolve a newly generated ID to an existing customer.
       const customer = await this.syncCustomerFromOrder(saved);
       saved = { ...saved, customerId: customer.id };
-      const previous = state.orders.find(row => row.id === saved.id);
+      const previous = original ?? state.orders.find(row => row.id === saved.id);
       if (previous || saved.refunds?.length) {
         const history = previous?.refunds ?? [];
         const refunds = saved.refunds ?? [];
         const attempt = refunds[history.length];
         const conflict = Object.assign(new Error('Order changed. Check refund history before proceeding.'), {name: 'RefundConflict'});
-        if (!previous || (!attempt && Number(saved.paidAmount) !== Number(previous.paidAmount)) || JSON.stringify(saved.deliveryPayments ?? []) !== JSON.stringify(previous.deliveryPayments ?? []) || refunds.length < history.length || refunds.length > history.length + 1 ||
+        const correction=editPayment(previous,saved.totalAmount,saved.paidAmount);
+        const changedPaid=saved.paidAmount!==previous?.paidAmount;
+        if (!previous || previous.id!==saved.id ||
+            (!attempt && changedPaid && (!original || !correction.valid || correction.refundDue>0 ||
+              correction.balanceAmount!==saved.balanceAmount || correction.paymentStatus!==saved.paymentStatus)) || JSON.stringify(saved.deliveryPayments ?? []) !== JSON.stringify(previous.deliveryPayments ?? []) || refunds.length < history.length || refunds.length > history.length + 1 ||
             history.some((r,i) => r.id !== refunds[i].id || r.refundedAt !== refunds[i].refundedAt) ||
             (attempt && (!attempt.id || Number(previous.paidAmount) !== attempt.paidBefore))) throw conflict;
 
-        const { data, error } = await supabase.from('orders').update(toDatabaseRows('orders', saved))
-          .eq('id', saved.id).eq('paid_amount', previous.paidAmount).eq('total_amount', previous.totalAmount)
+        const update = supabase.from('orders').update(toDatabaseRows('orders', saved))
+          .eq('id', saved.id).eq('status',previous.status).eq('paid_amount', previous.paidAmount).eq('total_amount', previous.totalAmount)
           .eq('refunds', JSON.stringify(previous.refunds ?? []))
-          .eq('delivery_payments', JSON.stringify(previous.deliveryPayments ?? [])).select('id');
+          .eq('delivery_payments', JSON.stringify(previous.deliveryPayments ?? []));
+        if(previous.updatedAt)update.eq('updated_at',previous.updatedAt);
+        const {data,error}=await update.select('*');
         if (error) throw error;
-        if (data?.length !== 1) {
+        if(data?.length===1){
+          saved=fromDatabaseRow('orders',data[0]);
+        } else {
           // A committed PATCH with a lost response no longer matches the old balance.
           if (!attempt) throw conflict;
           const result = await supabase.from('orders').select('*').eq('id', saved.id);
@@ -385,10 +394,17 @@ export const storageService = {
       await this.refreshFabric([previous?.fabricId,saved.fabricId]);
     }
     state.orders = replace(state.orders, saved);
+    if(sync && original){
+      for(const id of new Set([original.customerId,saved.customerId])){
+        if(id)try{await this.recalculateCustomerStats(id)}catch(error){
+          window.dispatchEvent(new CustomEvent('supabase-error',{detail:error}));
+        }
+      }
+    }
     return saved;
   },
-  async saveOrderAsync(value: Order) {
-    return this.saveOrder(value, true);
+  async saveOrderAsync(value: Order,original?:Order) {
+    return this.saveOrder(value, true,original);
   },
   async receivePayment(bill:Bill, amount:number, id:string, paidAt:string) {
     const {table,row,saved} = await postPayment(supabase,bill,amount,id,paidAt);
@@ -447,10 +463,10 @@ export const storageService = {
         delivery_payments: deliveryPayments,
         balance_amount: balanceAmount, payment_status: paymentStatus, updated_at: new Date().toISOString(),
       }).eq('id', order.id).eq('paid_amount', order.paidAmount).eq('total_amount', order.totalAmount)
-        .eq('status', order.status).eq('delivery_payments', JSON.stringify(history)).select('id');
+        .eq('status', order.status).eq('delivery_payments', JSON.stringify(history)).select('*');
       if (error) throw error;
       if (data?.length !== 1) throw new Error("Order changed. Refresh and review the balance.");
-    state.orders = replace(state.orders, { ...current, status: 'delivered', deliveredDate, deliveryPayments, paidAmount, balanceAmount, paymentStatus });
+    state.orders = replace(state.orders, fromDatabaseRow('orders',data[0]));
     if (order.customerId) await this.recalculateCustomerStats(order.customerId);
   },
   async deleteOrder(id: string) {
@@ -506,7 +522,10 @@ export const storageService = {
       (sum, row) => sum + Number(row.balanceAmount || 0),
       0,
     );
-    await upsert("customers", updated);
+    const {error}=await supabase.from('customers').update({
+      total_balance:updated.totalBalance,total_spent:updated.totalSpent,total_orders_count:updated.totalOrdersCount
+    }).eq('id',id);
+    if(error)throw error;
     state.customers = replace(state.customers,updated);
   },
   getCustomers: () => state.customers,

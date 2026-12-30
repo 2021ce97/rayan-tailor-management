@@ -885,6 +885,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                       setCustomCustomerName(match?.name || value);
                       if(match || selectedCustomerId) setCustomCustomerPhone(match?.phone || '');
                     }}/>
+                  {customCustomerName.trim()&&!selectedCustomerId&&<small className="col-span-full text-teal-800">{local('Saved to Business Accounts → Retail when you confirm the sale.','با تأیید فروش، مشتری در حساب‌های مالی بخش پرچون ثبت می‌شود.','د پلور له تایید سره پېرودونکی په مالي حسابونو کې د پرچون برخې ته زیاتېږي.')}</small>}
                   <datalist id="sale-customers">{customers.map(c=><option key={c.id} value={[c.name,c.phone,c.id].filter(Boolean).join(' · ')}>{c.name} {c.phone}</option>)}</datalist>
                 </div>
 

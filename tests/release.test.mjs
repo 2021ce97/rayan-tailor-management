@@ -44,6 +44,10 @@ test('fresh install and repeatable shop upgrade in isolated PostgreSQL',async()=
  await cloth();
  const buyer=(await cloth()).rows[0].result.customer;
  assert.equal(buyer.name,'Buyer');
+ const named=await db.query("select c.id from public.customers c join public.product_sales s on s.customer_id=c.id where s.id='cloth' and c.name='Buyer'");
+ assert.deepEqual(named.rows,[{id:buyer.id}]);
+ assert.equal((await db.query("select count(*)::int as n from public.customers where name='Buyer'")).rows[0].n,1);
+ assert.equal((await db.query("select customer_id from public.product_sales where id='sale1'")).rows[0].customer_id,null);
  assert.equal(await metres(),3.25);
  await assert.rejects(db.exec("update public.orders set fabric_meters=9 where id='order1'"),/Not enough fabric/);
  assert.equal(await metres(),3.25);
